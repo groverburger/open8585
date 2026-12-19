@@ -40,17 +40,43 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from .street import merge_reported
+
 CACHE_MAX_AGE_DAYS = int(os.environ.get("OPEN8585_FUND_TTL_DAYS", "7"))
 # Optional per-symbol TTL jitter (days). In CI this staggers the weekly
 # refresh across the universe so one run never refetches everything at
 # once (Yahoo throttles shared CI IPs hard).
 CACHE_TTL_JITTER_DAYS = int(os.environ.get("OPEN8585_FUND_TTL_JITTER_DAYS", "0"))
 MAX_WORKERS = 8
+MAX_FETCH_SECONDS = 3600
+# Street history used for ratings: six years of quarters. Caches hold anywhere
+# from 24 to 100 quarters depending on which fetch wrote them, and the
+# multi-year growth leg must not depend on that.
+STREET_QUARTERS = 24
+# Yahoo stops covering some companies without saying so. Street EPS this far
+# behind the GAAP statements (two missed reports) is abandoned for GAAP, and a
+# company whose newest figure of either kind is older than MAX_EPS_AGE_DAYS
+# gets no rating.
+STREET_LAG_DAYS = 120
+MAX_EPS_AGE_DAYS = 290
 
 
 def _cache_ttl_seconds(symbol: str) -> float:
     jitter = zlib.crc32(symbol.encode()) % (CACHE_TTL_JITTER_DAYS + 1)
     return (CACHE_MAX_AGE_DAYS + jitter) * 86400
+
+
+def _has_gaap(rec: dict) -> bool:
+    return any(rec.get(field) for field in ("q_eps", "q_revenue", "a_eps"))
+
+
+def _is_fresh(rec: dict, symbol: str) -> bool:
+    """A record with no statements at all may be a blocked fetch (Yahoo returns
+    empty frames when throttling), so it is trusted for a day, not weeks."""
+    ttl = _cache_ttl_seconds(symbol) if _has_gaap(rec) else 86400
+    return time.time() - rec.get("fetched_at", 0) < ttl
+
+
 GROWTH_CAP = 999.0  # IBD prints 999 for growth off a <=0 base
 
 
@@ -115,7 +141,7 @@ def fetch_fundamentals(symbols: list[str], cache_dir: Path, refresh: bool = Fals
         path = cache_dir / f"{sym}.json"
         if path.exists() and not refresh:
             rec = json.loads(path.read_text())
-            if time.time() - rec.get("fetched_at", 0) < _cache_ttl_seconds(sym):
+            if _is_fresh(rec, sym):
                 results[sym] = rec
                 continue
         to_fetch.append(sym)
@@ -124,7 +150,7 @@ def fetch_fundamentals(symbols: list[str], cache_dir: Path, refresh: bool = Fals
         print(f"  fetching fundamentals for {len(to_fetch)} symbols ({len(results)} cached)", flush=True)
         # Yahoo calls can hang forever inside C code; enforce a global
         # deadline and abandon stragglers rather than blocking the run.
-        deadline = 60 + 3 * len(to_fetch)
+        deadline = min(60 + 3 * len(to_fetch), MAX_FETCH_SECONDS)
         pool = ThreadPoolExecutor(max_workers=MAX_WORKERS)
         futures = {pool.submit(_fetch_one, s): s for s in to_fetch}
         done = 0
@@ -142,9 +168,12 @@ def fetch_fundamentals(symbols: list[str], cache_dir: Path, refresh: bool = Fals
                 path = cache_dir / f"{sym}.json"
                 if path.exists():
                     prev = json.loads(path.read_text())
-                    for field in ("reported_eps", "q_eps", "q_revenue", "a_eps"):
-                        if not rec.get(field) and prev.get(field):
-                            rec[field] = prev[field]
+                    merged = merge_reported(prev.get("reported_eps"), rec.get("reported_eps"))
+                    # everything else too, including the street_* polling state
+                    blocked = _has_gaap(prev) and not _has_gaap(rec)
+                    rec = {**prev, **{k: v for k, v in rec.items() if v}, "reported_eps": merged}
+                    if blocked:  # old statements kept: still due for a refresh
+                        rec["fetched_at"] = prev.get("fetched_at", 0)
                 path.write_text(json.dumps(rec))
                 results[sym] = rec
                 done += 1
@@ -155,6 +184,11 @@ def fetch_fundamentals(symbols: list[str], cache_dir: Path, refresh: bool = Fals
             print(f"  deadline hit: abandoning {missing} unfinished fetches", flush=True)
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
+        # a failed or abandoned refresh must not cost the stock its rating
+        for sym in to_fetch:
+            path = cache_dir / f"{sym}.json"
+            if sym not in results and path.exists():
+                results[sym] = json.loads(path.read_text())
     return results
 
 
@@ -247,20 +281,37 @@ def _stability(records: list[list], max_quarters: int = 12) -> float:
     return float(resid.std())
 
 
-def eps_metrics(rec: dict) -> dict:
-    """Growth metrics + composite score for one ticker's fundamentals."""
-    q_growths = _quarterly_yoy(rec.get("reported_eps") or [])
+def _usable_street(rec: dict) -> list[list]:
+    street, gaap = rec.get("reported_eps") or [], rec.get("q_eps") or []
+    if street and gaap and (pd.Timestamp(gaap[-1][0]) - pd.Timestamp(street[-1][0])).days > STREET_LAG_DAYS:
+        return []
+    return street[-STREET_QUARTERS:]
+
+
+def eps_metrics(rec: dict, as_of: pd.Timestamp | None = None) -> dict:
+    """Growth metrics + composite score for one ticker's fundamentals.
+
+    With `as_of`, quarters too old to say anything about that date are ignored.
+    """
+    street = _usable_street(rec)
+
+    def recent(records: list[list]) -> list[list]:
+        old = as_of is not None and records and (
+            pd.Timestamp(as_of) - pd.Timestamp(records[-1][0])).days > MAX_EPS_AGE_DAYS
+        return [] if old else records
+
+    q_growths = _quarterly_yoy(recent(street))
     eps_source = "reported"
     if not q_growths:
-        q_growths = _quarterly_yoy(rec.get("q_eps") or [])
+        q_growths = _quarterly_yoy(recent(rec.get("q_eps") or []))
         eps_source = "diluted"
 
-    annual = _ttm_growth(rec.get("reported_eps") or [])
+    annual = _ttm_growth(street)
     if pd.isna(annual):
         annual = _annual_growth(rec.get("a_eps") or [])
     sales_growths = _quarterly_yoy(rec.get("q_revenue") or [], n_quarters=1)
 
-    stability_src = rec.get("reported_eps") or rec.get("q_eps") or []
+    stability_src = street or rec.get("q_eps") or []
     return {
         "symbol": rec["symbol"],
         "eps_q0_growth": q_growths[0] if len(q_growths) > 0 else np.nan,

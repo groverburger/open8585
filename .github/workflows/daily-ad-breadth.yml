@@ -21,10 +21,15 @@ on:
     - cron: "50 21 * * 1-5"
     - cron: "50 22 * * 1-5"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run this branch's code and push nothing; the result is an artifact"
+        type: boolean
+        default: false
 
 # one run at a time; a queued run sees the previous run's commit and cache
 concurrency:
-  group: daily-ad-breadth
+  group: daily-ad-breadth${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -38,16 +43,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          # not the commit that triggered the run: a queued run would start
+          # from stale files and conflict when it pushes
+          ref: ${{ inputs.dry_run && github.ref || 'master' }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - run: pip install -r requirements.txt
 
       - name: Restore price/universe cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             data/prices.parquet
@@ -78,7 +87,8 @@ jobs:
         run: python scripts/ad_breadth.py
 
       - name: Save price/universe cache
-        uses: actions/cache/save@v4
+        if: ${{ !inputs.dry_run }}
+        uses: actions/cache/save@v5
         with:
           path: |
             data/prices.parquet
@@ -87,23 +97,42 @@ jobs:
           key: open8585-data-${{ github.run_id }}
 
       - name: Commit breadth to master
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add archive/ad_breadth.csv archive/ad_breadth.png
           git diff --cached --quiet || git commit -m "A/D breadth $(TZ=America/New_York date +%F)"
-          git pull --rebase origin master
-          git push
+          for attempt in 1 2 3; do
+            git pull --rebase origin master && git push origin HEAD:master && exit 0
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push to master"; exit 1
 
       - name: Refresh breadth page on the live site
+        if: ${{ !inputs.dry_run }}
         run: |
-          git fetch -q origin site
-          git worktree add -q live origin/site
-          python -c "from pathlib import Path; from open8585.site import build_breadth_page; \
+          # the weekly build may replace the branch while this runs: retry on top
+          for attempt in 1 2 3; do
+            git fetch -q origin site
+            git worktree remove --force live 2>/dev/null || true
+            git worktree add -q --detach live FETCH_HEAD
+            python -c "from pathlib import Path; from open8585.site import build_breadth_page; \
           build_breadth_page(Path('archive/ad_breadth.csv'), Path('live'))"
-          cd live
-          git add -A
-          git diff --cached --quiet || {
-            git commit -q -m "A/D breadth $(TZ=America/New_York date +%F)"
-            git push origin HEAD:site
-          }
+            git -C live add -A
+            git -C live diff --cached --quiet && exit 0
+            git -C live commit -q -m "A/D breadth $(TZ=America/New_York date +%F)"
+            git -C live push origin HEAD:site && exit 0
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push to site"; exit 1
+
+      - name: Keep the dry-run result
+        if: ${{ !cancelled() && inputs.dry_run }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: breadth-dry-run
+          path: |
+            archive/ad_breadth.csv
+            archive/ad_breadth.png
+          retention-days: 7

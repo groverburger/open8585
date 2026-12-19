@@ -10,6 +10,7 @@ percentiled against the market rather than against the survivors.
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +19,11 @@ import pandas as pd
 from . import fundamentals as fnd
 from . import ratings
 from .prices import download_prices
-from .universe import load_universe
+from .universe import exclusion_reasons, load_universe
+
+# A symbol whose last bar is older than this is halted or delisted; its final
+# price would otherwise keep being ranked against live ones.
+MAX_BAR_AGE_DAYS = 10
 
 
 @dataclass
@@ -43,11 +48,20 @@ class ScreenConfig:
     refresh: bool = False
     limit: int | None = None  # cap universe size, for testing
     as_of: str | None = None  # compute price metrics as of this date (YYYY-MM-DD)
+    # require the last completed session, waiting up to this long for Yahoo to
+    # publish it (None = use whatever is there)
+    price_wait_minutes: float | None = None
     rs_pool_size: int | None = None  # model IBD's larger RS universe (e.g. 8000)
 
 
-def run_screen(cfg: ScreenConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_screen(
+    cfg: ScreenConfig,
+    before_fundamentals: Callable[[pd.DataFrame, pd.DataFrame], None] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Run the full pipeline.
+
+    `before_fundamentals(rated, survivors)` runs once the price filters are
+    known, so a caller can refresh earnings for the stocks that matter most.
 
     Returns (screen, rated): the final 85-85 list, and the full universe
     with price-based ratings attached (for inspection/analysis).
@@ -62,15 +76,29 @@ def run_screen(cfg: ScreenConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     print("[2/6] downloading daily prices")
     prices = download_prices(
-        universe["symbol"].tolist(), data_dir / "prices.parquet", refresh=cfg.refresh
+        universe["symbol"].tolist(), data_dir / "prices.parquet", refresh=cfg.refresh,
+        wait_minutes=cfg.price_wait_minutes,
     )
     print(f"  {prices['symbol'].nunique()} symbols with price history")
     if cfg.as_of:
         prices = prices[prices["date"] <= pd.Timestamp(cfg.as_of)]
         print(f"  truncated to {prices['date'].max().date()} (as-of {cfg.as_of})")
 
+    last_bar = prices.groupby("symbol")["date"].max()
+    current = (last_bar == last_bar.max()).mean()
+    print(f"  prices through {last_bar.max():%Y-%m-%d} ({current:.0%} of symbols have that session)")
+    dead = last_bar.index[last_bar < last_bar.max() - pd.Timedelta(days=MAX_BAR_AGE_DAYS)]
+    if len(dead):
+        print(f"  dropped {len(dead)} with no recent bars: {', '.join(dead[:20])}")
+        prices = prices[~prices["symbol"].isin(dead)]
+
     print("[3/6] computing RS / A-D ratings and price metrics")
     metrics = ratings.compute_price_metrics(prices)
+    # listings only the symbol directory carries had no price to judge until now
+    priced = metrics[["symbol", "price"]].merge(universe, on="symbol", how="left")
+    priced["last_sale"] = priced["last_sale"].fillna(priced["price"])
+    shells = set(priced.loc[exclusion_reasons(priced) != "", "symbol"])
+    metrics = metrics[~metrics["symbol"].isin(shells)].reset_index(drop=True)
     metrics = ratings.add_rs_rating(metrics, pool_size=cfg.rs_pool_size)
     metrics = ratings.add_ad_rating(metrics)
     rated = metrics.merge(universe, on="symbol", how="left")
@@ -88,6 +116,9 @@ def run_screen(cfg: ScreenConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
     ].copy()
     print(f"  {len(survivors)} survivors of price/RS filters")
 
+    if before_fundamentals:
+        before_fundamentals(rated, survivors)
+
     pool = rated["symbol"].tolist()
     if cfg.ref_sample_size:
         # quick mode: percentile against a uniform random sample of the
@@ -104,7 +135,8 @@ def run_screen(cfg: ScreenConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
         fetch_syms = sorted(pool)
     records = fnd.fetch_fundamentals(fetch_syms, data_dir / "fundamentals", refresh=cfg.refresh)
 
-    fmetrics = pd.DataFrame([fnd.eps_metrics(r) for r in records.values()])
+    as_of = prices["date"].max()
+    fmetrics = pd.DataFrame([fnd.eps_metrics(r, as_of) for r in records.values()])
     fmetrics["eps_rating"] = fnd.eps_rating_vs_reference(fmetrics, ref_syms & set(fmetrics["symbol"]))
     # attach EPS metrics to the full rated universe too — in full-universe
     # mode this makes the published ratings table complete

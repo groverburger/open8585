@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 import pandas as pd
@@ -27,58 +29,104 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-from open8585 import charts  # noqa: E402
+from open8585 import charts, street  # noqa: E402
+from open8585.identity import renamed_tickers, sync_records  # noqa: E402
+from open8585.prices import IncompletePrices  # noqa: E402
+from open8585.ratings import MIN_HISTORY_DAYS  # noqa: E402
 from open8585.screen import ScreenConfig, run_screen  # noqa: E402
+from open8585.universe import UniverseError, check_universe, load_universe  # noqa: E402
 
 
-def street_eps_refresh(data_dir: Path, budget_minutes: float) -> None:
-    """Refresh street EPS from Yahoo before rating, via killable
-    subprocesses (the endpoint rate-limits under load and can hang;
-    see validation/backfill_one.py).
+# This many failed or (for symbols known to have coverage) empty answers in a
+# row mean Yahoo is throttling: pause, then retry the same symbols.
+THROTTLE_STREAK = 8
+THROTTLE_PAUSE_SECONDS = 300
 
-    Two tiers, most-stale-first within each:
-      1. symbols WITH street history whose newest quarter is >95 days old
-         (their next report has likely landed - the real weekly work)
-      2. symbols never successfully fetched, rechecked at most every 30
-         days (most have no analyst coverage anywhere; the stamp keeps
-         them from burning the budget weekly)
-    """
+
+def street_eps_refresh(data_dir: Path, budget_minutes: float, rated: pd.DataFrame,
+                       survivors: pd.DataFrame) -> None:
+    """Refresh street EPS from Yahoo before rating, via killable subprocesses
+    (the endpoint rate-limits under load and can hang; see
+    validation/backfill_one.py). open8585/street.py decides the order."""
     fund = data_dir / "fundamentals"
-    now = time.time()
-    tier1, tier2 = [], []
-    for p in fund.glob("*.json"):
-        rec = json.loads(p.read_text())
-        reported = rec.get("reported_eps") or []
-        if reported:
-            age = (pd.Timestamp.now() - pd.Timestamp(reported[-1][0])).days
-            if age > 95:
-                tier1.append((age, p.stem))
-        elif rec.get("q_eps"):
-            if now - rec.get("street_checked_at", 0) > 30 * 86400:
-                tier2.append((rec.get("street_checked_at", 0), p.stem))
-    todo = [s for _, s in sorted(tier1, reverse=True)] + [s for _, s in sorted(tier2)]
-    if not todo:
-        print("[street] nothing due")
-        return
-    print(f"[street] {len(tier1)} stale + {len(tier2)} unchecked due; "
-          f"budget {budget_minutes:.0f} min")
+    fund.mkdir(parents=True, exist_ok=True)
+    records = {}
+    for sym in rated["symbol"]:
+        path = fund / f"{sym}.json"
+        records[sym] = json.loads(path.read_text()) if path.exists() else {"symbol": sym}
+    hot = set(survivors["symbol"])
+    near = set(rated.loc[(rated["rs_rating"] >= 75) & (rated["price"] >= 12)
+                         & (rated["adv3m"] >= 300_000), "symbol"])
+    queue = street.build_queue(records, time.time(), hot, near)
+    tiers = [t for t, _ in queue]
+    print(f"[street] due: {tiers.count(street.HOT)} list candidates, {tiers.count(street.NEAR)} near, "
+          f"{tiers.count(street.STALE)} stale, {tiers.count(street.UNCHECKED)} uncovered, "
+          f"{tiers.count(street.DEAD)} long dead; budget {budget_minutes:.0f} min")
     deadline = time.time() + budget_minutes * 60
-    done = filled = 0
-    for s in todo:
-        if time.time() > deadline:
-            break
+    total, advanced, done = len(queue), 0, 0
+    failed: list[tuple[int, str]] = []  # the current streak
+    pending = deque(queue)
+    while pending and time.time() < deadline:
+        t, sym = item = pending.popleft()
+        outcome, error = "", ""
         try:
-            out = subprocess.run(
-                [sys.executable, str(ROOT / "validation" / "backfill_one.py"), s],
+            run = subprocess.run(
+                [sys.executable, str(ROOT / "validation" / "backfill_one.py"), sym, str(data_dir.resolve())],
                 capture_output=True, text=True, timeout=25, cwd=ROOT,
             )
-            if "quarters" in out.stdout:
-                filled += 1
+            outcome = run.stdout
+            if run.returncode:
+                error = (run.stderr.strip().splitlines() or ["no output"])[-1]
         except subprocess.TimeoutExpired:
-            pass
-        done += 1
+            # the child died before recording the attempt
+            error = "timed out"
+            street.record_attempt(records[sym], [], time.time())
+            (fund / f"{sym}.json").write_text(json.dumps(records[sym]))
+        covered = bool(records[sym].get("reported_eps")) and t != street.DEAD
+        if error or (covered and ": empty" in outcome):
+            failed.append(item)
+            if len(failed) >= THROTTLE_STREAK:
+                print(f"::warning::street EPS: {len(failed)} failures in a row, last: {error or 'empty answer'}")
+                if time.time() + THROTTLE_PAUSE_SECONDS > deadline:
+                    break
+                time.sleep(THROTTLE_PAUSE_SECONDS)
+                pending.extendleft(reversed(failed))
+                failed = []
+        else:
+            done += 1
+            advanced += ": advanced" in outcome
+            if ": empty" not in outcome:  # an uncovered symbol's silence proves nothing
+                failed = []
         time.sleep(1.2)
-    print(f"[street] attempted {done}/{len(todo)}, refreshed {filled}")
+    print(f"[street] answered {done}/{total}, {advanced} got a newer quarter")
+
+
+def load_baseline(path: Path) -> pd.DataFrame | None:
+    """Last published universe (symbol, name, industry), if there is one."""
+    return pd.read_csv(path, keep_default_na=False) if path.exists() else None
+
+
+def report_universe(universe: pd.DataFrame, baseline: pd.DataFrame | None, allow_jump: bool) -> None:
+    """Print weekly adds and drops; abort when they are implausible."""
+    symbols = set(universe["symbol"])
+    before = set(baseline["symbol"]) if baseline is not None else None
+    try:
+        check_universe(symbols, before)
+    except UniverseError as exc:
+        if not allow_jump:
+            sys.exit(f"ABORT: {exc}. If the change is real, rerun with --allow-universe-jump.")
+        print(f"::warning::{exc} (allowed)")
+    lines = [f"Universe: {len(symbols)} stocks"]
+    if baseline is not None:
+        for label, table, syms in (("added", universe, symbols - before), ("dropped", baseline, before - symbols)):
+            names = table[table["symbol"].isin(syms)].sort_values("symbol")
+            lines.append(f"{len(names)} {label}: "
+                         + "; ".join(f"{s} ({n[:40]})" for s, n in zip(names["symbol"], names["name"])))
+    for line in lines:
+        print(f"[universe] {line}")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as fh:
+            fh.write("\n\n".join(lines) + "\n")
 
 
 def eps_ttm_series(symbol: str, data_dir: Path) -> pd.Series | None:
@@ -101,7 +149,11 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path, default=ROOT / "data")
     ap.add_argument("--site-dir", type=Path, default=ROOT / "site")
     ap.add_argument("--archive-dir", type=Path, default=ROOT / "archive")
-    ap.add_argument("--backfill-minutes", type=float, default=20)
+    ap.add_argument("--backfill-minutes", type=float, default=40)
+    ap.add_argument("--price-wait-minutes", type=float, default=100,
+                    help="how long to wait for Yahoo to publish the latest session")
+    ap.add_argument("--allow-universe-jump", action="store_true",
+                    help="publish even when the stock universe changed implausibly")
     ap.add_argument("--skip-backfill", action="store_true")
     ap.add_argument("--max-charts", type=int, default=None, help="cap charts (testing)")
     ap.add_argument("--refresh", action="store_true")
@@ -109,14 +161,38 @@ def main() -> None:
                     help="publish even when most EPS ratings fell back to GAAP")
     args = ap.parse_args()
 
-    if not args.skip_backfill:
-        # refresh stale street EPS BEFORE rating, so quarters reported this
-        # week are in this week's ratings
-        street_eps_refresh(args.data_dir, args.backfill_minutes)
+    try:
+        universe = load_universe(args.data_dir / "universe.json", refresh=args.refresh)
+    except UniverseError as exc:
+        sys.exit(f"ABORT: {exc}. Nothing was published; rerun later.")
+    baseline_path = args.archive_dir / "universe.csv"
+    baseline = load_baseline(baseline_path)
+    report_universe(universe, baseline, args.allow_universe_jump)
+    renames = renamed_tickers(baseline, universe)
+    for action, syms in sync_records(args.data_dir / "fundamentals", universe, renames).items():
+        if syms:
+            print(f"[identity] {len(syms)} {action}: {', '.join(syms[:30])}")
 
-    cfg = ScreenConfig(data_dir=args.data_dir, refresh=args.refresh)
-    screen, rated = run_screen(cfg)
-    run_date = pd.Timestamp.now(tz="America/Los_Angeles").date().isoformat()
+    def refresh_street(rated: pd.DataFrame, survivors: pd.DataFrame) -> None:
+        # before rating, so quarters reported this week are in this week's ratings
+        if not args.skip_backfill:
+            street_eps_refresh(args.data_dir, args.backfill_minutes, rated, survivors)
+
+    cfg = ScreenConfig(data_dir=args.data_dir, refresh=args.refresh,
+                       price_wait_minutes=args.price_wait_minutes)
+    try:
+        screen, rated = run_screen(cfg, before_fundamentals=refresh_street)
+    except IncompletePrices as exc:
+        sys.exit(f"ABORT: {exc}. Nothing was published; rerun later.")
+    # The daily breadth job rates whatever is in the price cache, so leave only
+    # what was rated here plus new issues still building history.
+    prices_path = args.data_dir / "prices.parquet"
+    prices = pd.read_parquet(prices_path)
+    young = prices.groupby("symbol").size().loc[lambda n: n < MIN_HISTORY_DAYS].index
+    prices = prices[prices["symbol"].isin(set(rated["symbol"]) | set(young))]
+    prices.to_parquet(prices_path, index=False)
+    # lists are dated by the session they were computed from, not by the clock
+    run_date = prices["date"].max().date().isoformat()
 
     # Data-quality gate: the EPS ratings were calibrated on street
     # (reported) EPS. If most of the list rated from the GAAP fallback,
@@ -130,6 +206,12 @@ def main() -> None:
                  "fundamentals cache is degraded - check dependencies (lxml), "
                  "the data store, and rate limits, or pass --allow-degraded.")
 
+    behind = [s for s in screen["symbol"]
+              if street.behind_gaap(json.loads((args.data_dir / "fundamentals" / f"{s}.json").read_text()))]
+    print(f"[quality] {len(behind)} of {len(screen)} rated on out-of-date street EPS: {', '.join(behind)}")
+    if len(behind) > 0.1 * len(screen):
+        print("::warning::over 10% of the list is rated without its latest reported quarter")
+
     # Debuts are WEEK-over-week: "first appearance on the weekly list" is
     # the methodology's signal, so the baseline is the newest archive from
     # a PRIOR ISO week - mid-week or same-week reruns never eat a debut,
@@ -140,16 +222,18 @@ def main() -> None:
         p for p in args.archive_dir.glob("screen_*.csv")
         if pd.Timestamp(p.stem.split("_")[1]).isocalendar()[:2] < this_week
     )
-    prev_symbols = set(pd.read_csv(prior[-1])["symbol"]) if prior else set()
+    # a company that only changed ticker is neither a debut nor a drop-off
+    prev_symbols = {renames.get(s, s) for s in
+                    (pd.read_csv(prior[-1], keep_default_na=False)["symbol"] if prior else [])}
     debuts = set(screen["symbol"]) - prev_symbols if prev_symbols else set()
     dropoffs = prev_symbols - set(screen["symbol"])
     screen.to_csv(args.archive_dir / f"screen_{run_date}.csv", index=False)
+    universe.sort_values("symbol")[["symbol", "name", "industry"]].to_csv(baseline_path, index=False)
     print(f"[diff] {len(debuts)} debuts, {len(dropoffs)} drop-offs vs "
           f"{prior[-1].name if prior else '(no prior-week baseline yet)'}")
 
     print("[charts] rendering")
-    prices = pd.read_parquet(args.data_dir / "prices.parquet")
-    spx = charts.get_benchmark(args.data_dir / "benchmark.parquet")
+    spx = charts.get_benchmark(args.data_dir / "benchmark.parquet", through=prices["date"].max())
     chart_dir = args.site_dir / "charts"
     # every list member must ship with a chart: --max-charts caps fresh
     # renders for testing, but members whose PNG is missing render anyway
@@ -191,3 +275,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # An abandoned Yahoo call can hang its thread forever, and a normal exit
+    # would wait for it.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

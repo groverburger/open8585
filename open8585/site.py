@@ -488,7 +488,7 @@ def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str]
         f"<h1>The open 85-85 list</h1>"
         f'<p class="meta">{TAGLINE.lower()} &middot; formulas public &middot; '
         f'validated against the commercial originals</p>'
-        f'<p class="meta">computed {stamp} · {len(screen)} stocks · '
+        f'<p class="meta">prices through {run_date} · computed {stamp} · {len(screen)} stocks · '
         f'<a href="{REPO_URL}">methodology &amp; source</a> · '
         f'<a href="ratings.html">full ratings table</a> · '
         f'<a href="breadth.html">A/D breadth</a> · '
@@ -511,7 +511,7 @@ def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str]
     rsorted = rated.dropna(subset=["rs_rating"]).sort_values("rs_rating", ascending=False)
     rbody = (
         "<h1>Full ratings table</h1>"
-        f'<p class="meta">computed {stamp} · {len(rsorted)} stocks · '
+        f'<p class="meta">prices through {run_date} · computed {stamp} · {len(rsorted)} stocks · '
         f'<a href="index.html">the 85-85 list</a> · <a href="breadth.html">A/D breadth</a> · '
         f'<a href="{REPO_URL}">methodology</a></p>'
         + FILTER_UI
