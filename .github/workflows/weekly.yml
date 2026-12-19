@@ -13,7 +13,18 @@ on:
     # Fridays 3PM Pacific (22:00 UTC during PDT; 2PM PST in winter — both
     # after the 1PM PT close; GitHub cron has no timezone support)
     - cron: "0 22 * * 5"
+    # Saturday fallback: does nothing when Friday's list is already live
+    - cron: "0 14 * * 6"
   workflow_dispatch:
+    inputs:
+      allow_universe_jump:
+        description: "Publish even if the stock universe changed implausibly"
+        type: boolean
+        default: false
+
+concurrency:
+  group: weekly-screen
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -28,20 +39,51 @@ env:
   OPEN8585_SKIP_BULK_STREET: "1"
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      needed: ${{ steps.live.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas
+      - name: Is this session's list already live?
+        id: live
+        run: |
+          session=$(python -c "from open8585.sessions import last_completed_session as s; print(s().date())")
+          git fetch -q --depth 1 origin site
+          if [ "${{ github.event_name }}" = schedule ] && git cat-file -e "FETCH_HEAD:data/screen_$session.csv" 2>/dev/null; then
+            echo "list for $session is already live"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          # not the commit that triggered the run: a queued run would start
+          # from stale files and conflict when it pushes
+          ref: master
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - run: pip install -r requirements.txt
 
       - name: Restore price/universe cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             data/prices.parquet
@@ -51,6 +93,7 @@ jobs:
           restore-keys: open8585-data-
 
       - name: Fetch fundamentals store
+        id: store
         env:
           DATA_DEPLOY_KEY: ${{ secrets.DATA_DEPLOY_KEY }}
         run: |
@@ -63,12 +106,14 @@ jobs:
           echo "store: $(ls data/fundamentals | wc -l) symbols"
 
       - name: Run screen and build site
-        timeout-minutes: 150
-        run: python scripts/publish.py
+        timeout-minutes: 220
+        env:
+          PUBLISH_FLAGS: ${{ inputs.allow_universe_jump && '--allow-universe-jump' || '' }}
+        run: python scripts/publish.py $PUBLISH_FLAGS
 
       - name: Save price/universe cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             data/prices.parquet
@@ -77,6 +122,8 @@ jobs:
           key: open8585-data-${{ github.run_id }}
 
       - name: Push fundamentals store updates
+        # also after an aborted publish, so polling progress is not lost
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
         env:
           DATA_DEPLOY_KEY: ${{ secrets.DATA_DEPLOY_KEY }}
         run: |
@@ -96,10 +143,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # the daily job owns the breadth files; committing them here too made
+          # the two jobs conflict and lost the 2026-11-13 list
+          git checkout -- archive/ad_breadth.csv archive/ad_breadth.png
           git add archive/
           git diff --cached --quiet || git commit -m "Archive weekly screen $(TZ=America/Los_Angeles date +%F)"
-          git pull --rebase origin master
-          git push
+          for attempt in 1 2 3; do
+            git pull --rebase origin master && git push origin HEAD:master && exit 0
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push to master"; exit 1
 
       - name: Force-push site branch (single commit, no history bloat)
         run: |

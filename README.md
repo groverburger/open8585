@@ -45,7 +45,9 @@ site by hand: `python3 scripts/publish.py`.
 
 RS and EPS are percentile ranks, 1–99, against the full US stock universe —
 about 5,400 names after dropping preferreds, warrants, units, SPAC shells,
-closed-end funds, and exchange-traded debt. A/D is an absolute technical state
+closed-end funds, and exchange-traded debt (rules in `open8585/universe.py`; the
+weekly universe is committed to `archive/universe.csv`, so its git history shows
+every add and drop, and an implausible jump stops the publish). A/D is an absolute technical state
 mapped to letter grades; it is not a cross-sectional percentile bucket.
 
 **RS Rating.** Twelve-month price performance with the most recent quarter
@@ -124,30 +126,36 @@ disagree with *each other* about as much.
 
 Free, no API keys — and strictly **one vendor per domain**: NASDAQ's
 screener API is the *directory* (which stocks exist and their industry
-groups — no numbers), Yahoo Finance is *every number* (prices, volume,
+groups — no numbers; NASDAQ Trader's symbol files fill in exchanges the
+screener skips and flag ETFs), Yahoo Finance is *every number* (prices, volume,
 street EPS, GAAP statements). No cross-vendor reconciliation exists
 anywhere in the pipeline; within Yahoo, street EPS is preferred and GAAP is
 the labeled per-symbol fallback for the ~70% of micro-caps no analyst
 covers. Yahoo's earnings-calendar endpoint rate-limits hard and
 occasionally hangs mid-connection — the fetch layer isolates it in killable
-subprocesses, refreshes stale symbols on a paced weekly pass, and the
-publish gate aborts rather than ship a list where street coverage has
-degraded.
+subprocesses and refreshes due symbols on a paced weekly pass, list candidates
+first. The publish gate aborts rather than ship a list where street coverage
+has degraded, or where Yahoo has not yet published the latest session's bars
+for at least 90% of stocks. Lists are dated by the session they were computed
+from.
 
 ## Layout
 
 ```
 open8585/
   universe.py       # universe + industry groups
+  sessions.py       # NYSE calendar: the latest completed session
   prices.py         # chunked price download, parquet cache
   ratings.py        # RS, A/D, group ranks, price metrics
   fundamentals.py   # EPS fetch + EPS rating
+  street.py         # which street-EPS records to refresh next
   screen.py         # the funnel
   charts.py         # weekly PNG charts for the site
   site.py           # static pages
 run_screen.py       # CLI
 scripts/publish.py  # weekly build (also run by the GitHub Action)
 scripts/ad_breadth.py  # daily % of universe per A/D letter -> archive/ad_breadth.{csv,png}
+tests/              # python3 -m unittest discover -s tests
 validation/         # captured commercial samples + comparison scripts
 ```
 

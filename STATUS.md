@@ -1,5 +1,22 @@
 # Status
 
+**Data-quality pass (2026-12-18)**, after an audit of five months of runs:
+
+- **Stale closes.** The lists of 2026-09-11, 09-18, 09-25, 10-02, 10-16 and
+  10-23 were computed from Thursday's closes, and 11-06 from a mix of Thursday
+  and Friday: Yahoo had not served Friday's bar to the evening run. The publish
+  now waits for the latest session and aborts if it stays incomplete. Those
+  archived CSVs are left as published.
+- **Street EPS backlog.** The refresh polled the longest-dead symbols first and
+  lost its retry stamps, so 12 of 82 names on the 2026-12-12 list lacked their
+  latest quarter. Polling is now prioritized and backs off (`street.py`).
+- **EPS history window** capped at 24 quarters, so local and published ratings
+  agree (issue #1).
+- **Universe.** Dropped about 150 shells, units, closed-end funds and bonds;
+  restored names the filters or the screener lost (PFBC, KOF, MPLX, ET, CFR,
+  DDS, MOG-A). RS and EPS percentiles shift slightly at this boundary.
+- **2026-11-13** has no list: the weekly and daily jobs conflicted on push.
+
 **2026-07-05** — v0.3: validated against a captured IBD 85-85 list.
 
 Overlap with IBD's 99-name list improved 5% → 56% over the session:
