@@ -68,6 +68,9 @@ NOT_A_FUND = r"realty|real estate|mortgage|property|properties|royalty|royality|
 BLANK_CHECK_KEEP = {"PRE", "TMS", "OXSQ"}  # Prenetics, Teamshares, Oxford Square
 
 CACHE_MAX_AGE_DAYS = 3
+# When the screener is down, its last good copy stands in for this long, with
+# delistings and new issues taken from the symbol directory.
+SCREENER_FALLBACK_DAYS = 28
 
 # NASDAQ's screener leaves `industry` blank for a handful of listings
 # (spinoffs and recent movers). Patches below apply ONLY when the source
@@ -102,15 +105,25 @@ class UniverseError(RuntimeError):
     """The directory returned something that does not look like the market."""
 
 
-def _fetch_screener() -> list[dict]:
-    resp = requests.get(
-        SCREENER_URL,
-        params={"tableonly": "true", "limit": "25000", "download": "true"},
-        headers=HEADERS,
-        timeout=60,
-    )
-    resp.raise_for_status()
-    return resp.json()["data"]["rows"]
+def _fetch_screener(attempts: int = 3) -> list[dict]:
+    for attempt in range(attempts):
+        try:
+            resp = requests.get(
+                SCREENER_URL,
+                params={"tableonly": "true", "limit": "25000", "download": "true"},
+                headers=HEADERS,
+                timeout=60,
+            )
+            resp.raise_for_status()
+            rows = resp.json()["data"]["rows"]
+            if len(rows) < MIN_UNIVERSE:
+                raise ValueError(f"only {len(rows)} rows")
+            return rows
+        except Exception as exc:  # noqa: BLE001 - outages take many forms
+            if attempt == attempts - 1:
+                raise UniverseError(f"NASDAQ screener unavailable: {exc}") from exc
+            time.sleep(20 * (attempt + 1))
+    raise AssertionError("unreachable")
 
 
 def _parse_number(text: str | None) -> float:
@@ -226,12 +239,14 @@ def check_universe(symbols: set[str], baseline: set[str] | None) -> tuple[set[st
     return added, dropped
 
 
-def _read_cache(cache_path: Path) -> tuple[list[dict], list[dict]]:
-    """(screener rows, directory rows); older caches hold only the former."""
+def _read_cache(cache_path: Path) -> dict:
+    """{screener, directory, screener_at}; older caches hold only screener rows."""
     if not cache_path.exists():
-        return [], []
+        return {"screener": [], "directory": [], "screener_at": 0}
     data = json.loads(cache_path.read_text())
-    return (data, []) if isinstance(data, list) else (data["screener"], data["directory"])
+    if isinstance(data, list):
+        data = {"screener": data, "directory": []}
+    return {"screener_at": cache_path.stat().st_mtime, **data}
 
 
 def load_universe(cache_path: Path, refresh: bool = False, allow_stale: bool = False) -> pd.DataFrame:
@@ -247,17 +262,30 @@ def load_universe(cache_path: Path, refresh: bool = False, allow_stale: bool = F
         age_days = (time.time() - cache_path.stat().st_mtime) / 86400
         stale = age_days > CACHE_MAX_AGE_DAYS
     if (stale and not allow_stale) or refresh:
-        rows = _fetch_screener()
+        cached = _read_cache(cache_path)
+        directory_is_live = True
         try:
             directory = fetch_directory()
         except Exception as exc:  # noqa: BLE001 - optional second source
             # keep last week's copy: losing it would drop every stock only it carries
             print(f"  ::warning::symbol directory unavailable ({exc}); using the cached copy if any")
-            directory = _read_cache(cache_path)[1]
+            directory, directory_is_live = cached["directory"], False
+        try:
+            rows, screener_at = _fetch_screener(), time.time()
+        except UniverseError as exc:
+            rows, screener_at = cached["screener"], cached["screener_at"]
+            age_days = (time.time() - screener_at) / 86400
+            if not rows or not directory_is_live or age_days > SCREENER_FALLBACK_DAYS:
+                raise
+            print(f"::warning::{exc}; using the copy from {age_days:.0f} days ago with today's directory")
+            listed = {d["symbol"] for d in directory}
+            rows = [r for r in rows if "^" in r["symbol"] or to_yahoo_symbol(r["symbol"]) in listed]
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps({"screener": rows, "directory": directory}))
+        cache_path.write_text(json.dumps(
+            {"screener": rows, "directory": directory, "screener_at": screener_at}))
     else:
-        rows, directory = _read_cache(cache_path)
+        cached = _read_cache(cache_path)
+        rows, directory = cached["screener"], cached["directory"]
 
     df = pd.DataFrame(rows)
     df = df.rename(columns={"marketCap": "market_cap", "ipoyear": "ipo_year"})

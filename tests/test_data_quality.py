@@ -93,6 +93,28 @@ class UniverseFilters(unittest.TestCase):
                 out = universe.load_universe(cache, refresh=True)
             self.assertEqual(set(out["symbol"]), {"A", "CFR"})
 
+    def test_screener_outage_uses_last_copy_and_live_directory(self):
+        def row(sym):
+            return {"symbol": sym, "name": f"{sym} Common Stock", "industry": "X", "sector": "Y",
+                    "marketCap": "1", "lastsale": "$50", "country": "US", "ipoyear": ""}
+        listed = [dict(symbol=s, name=f"{s} Common Stock", etf=False, test=False) for s in ("STAYS", "BRK-B", "IPO")]
+        down = mock.Mock(side_effect=OSError("Read timed out"))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(universe.requests, "get", down), \
+             mock.patch.object(universe.time, "sleep"), \
+             mock.patch.object(universe, "fetch_directory", return_value=listed):
+            cache = Path(tmp) / "universe.json"
+            with self.assertRaises(universe.UniverseError):  # nothing to fall back on
+                universe.load_universe(cache)
+            cache.write_text(json.dumps([row("STAYS"), row("BRK/B"), row("DELISTED")]))
+            out = universe.load_universe(cache, refresh=True)
+            self.assertEqual(set(out["symbol"]), {"STAYS", "BRK-B", "IPO"})
+            # the age of the copy survives the rewrite, so it does expire
+            data = json.loads(cache.read_text())
+            data["screener_at"] -= 40 * DAY
+            cache.write_text(json.dumps(data))
+            with self.assertRaises(universe.UniverseError):
+                universe.load_universe(cache, refresh=True)
+
     def test_universe_jump(self):
         base = {f"S{i}" for i in range(5000)}
         self.assertEqual(universe.check_universe(base - {"S1"} | {"NEW"}, base), ({"NEW"}, {"S1"}))

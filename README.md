@@ -128,7 +128,8 @@ disagree with *each other* about as much.
 Free, no API keys — and strictly **one vendor per domain**: NASDAQ's
 screener API is the *directory* (which stocks exist and their industry
 groups — no numbers; NASDAQ Trader's symbol files fill in exchanges the
-screener skips and flag ETFs), Yahoo Finance is *every number* (prices, volume,
+screener skips, flag ETFs, and keep the universe current when the screener
+is down), Yahoo Finance is *every number* (prices, volume,
 street EPS, GAAP statements). No cross-vendor reconciliation exists
 anywhere in the pipeline; within Yahoo, street EPS is preferred and GAAP is
 the labeled per-symbol fallback for the ~70% of micro-caps no analyst

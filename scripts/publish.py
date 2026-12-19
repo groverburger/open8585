@@ -161,7 +161,10 @@ def main() -> None:
                     help="publish even when most EPS ratings fell back to GAAP")
     args = ap.parse_args()
 
-    universe = load_universe(args.data_dir / "universe.json", refresh=args.refresh)
+    try:
+        universe = load_universe(args.data_dir / "universe.json", refresh=args.refresh)
+    except UniverseError as exc:
+        sys.exit(f"ABORT: {exc}. Nothing was published; rerun later.")
     baseline_path = args.archive_dir / "universe.csv"
     baseline = load_baseline(baseline_path)
     report_universe(universe, baseline, args.allow_universe_jump)
