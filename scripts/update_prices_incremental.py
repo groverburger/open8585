@@ -12,7 +12,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from open8585.prices import LOOKBACK_DAYS, fetch_bars, readjusted_symbols
+from open8585.prices import LOOKBACK_DAYS, fetch_bars, readjusted_symbols, repair_missed_splits
 
 
 def main() -> None:
@@ -55,6 +55,7 @@ def main() -> None:
         .drop_duplicates(["symbol", "date"], keep="last")
         .sort_values(["symbol", "date"])
     )
+    combined = repair_missed_splits(combined)
     temporary = args.cache.with_suffix(".incremental.tmp.parquet")
     combined.to_parquet(temporary, index=False)
     temporary.replace(args.cache)

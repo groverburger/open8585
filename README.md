@@ -70,7 +70,8 @@ combined       = 0.6·quarters block + 0.4·pct(multi-year growth)
 combined      -= 0.25·(pct(earnings instability) − 0.5)
 ```
 
-Street (reported) EPS where available, GAAP diluted as fallback. The
+Street (reported) EPS where available and current, GAAP diluted as fallback
+(also when street coverage has lapsed for two quarters). The
 instability term is the residual of log quarterly EPS around its 3-year
 trend: steady growers get a boost, erratic earners a haircut. A company still
 losing money scores −999 no matter how much the loss narrowed, and a stock
@@ -144,6 +145,7 @@ from.
 ```
 open8585/
   universe.py       # universe + industry groups
+  identity.py       # reused and renamed tickers
   sessions.py       # NYSE calendar: the latest completed session
   prices.py         # chunked price download, parquet cache
   ratings.py        # RS, A/D, group ranks, price metrics

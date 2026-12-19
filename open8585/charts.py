@@ -59,11 +59,14 @@ plt.rcParams.update(
 )
 
 
-def get_benchmark(cache_path: Path, lookback_days: int = 900) -> pd.Series:
-    """S&P 500 daily closes for the RS line, parquet-cached."""
+def get_benchmark(cache_path: Path, lookback_days: int = 900, through: pd.Timestamp | None = None) -> pd.Series:
+    """S&P 500 daily closes for the RS line, parquet-cached. A cache that does
+    not reach `through` is refreshed whatever its age."""
     cache_path = Path(cache_path)
     if cache_path.exists() and (time.time() - cache_path.stat().st_mtime) / 3600 < BENCH_CACHE_HOURS:
-        return pd.read_parquet(cache_path)["close"]
+        cached = pd.read_parquet(cache_path)["close"]
+        if through is None or cached.index.max() >= through:
+            return cached
     start = (pd.Timestamp.today() - pd.Timedelta(days=lookback_days)).date()
     for attempt in range(3):
         raw = yf.download("^GSPC", start=str(start), auto_adjust=True, progress=False)

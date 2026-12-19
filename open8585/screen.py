@@ -85,6 +85,8 @@ def run_screen(
         print(f"  truncated to {prices['date'].max().date()} (as-of {cfg.as_of})")
 
     last_bar = prices.groupby("symbol")["date"].max()
+    current = (last_bar == last_bar.max()).mean()
+    print(f"  prices through {last_bar.max():%Y-%m-%d} ({current:.0%} of symbols have that session)")
     dead = last_bar.index[last_bar < last_bar.max() - pd.Timedelta(days=MAX_BAR_AGE_DAYS)]
     if len(dead):
         print(f"  dropped {len(dead)} with no recent bars: {', '.join(dead[:20])}")
@@ -133,7 +135,8 @@ def run_screen(
         fetch_syms = sorted(pool)
     records = fnd.fetch_fundamentals(fetch_syms, data_dir / "fundamentals", refresh=cfg.refresh)
 
-    fmetrics = pd.DataFrame([fnd.eps_metrics(r) for r in records.values()])
+    as_of = prices["date"].max()
+    fmetrics = pd.DataFrame([fnd.eps_metrics(r, as_of) for r in records.values()])
     fmetrics["eps_rating"] = fnd.eps_rating_vs_reference(fmetrics, ref_syms & set(fmetrics["symbol"]))
     # attach EPS metrics to the full rated universe too — in full-universe
     # mode this makes the published ratings table complete

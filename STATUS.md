@@ -15,6 +15,22 @@
 - **Universe.** Dropped about 150 shells, units, closed-end funds and bonds;
   restored names the filters or the screener lost (PFBC, KOF, MPLX, ET, CFR,
   DDS, MOG-A). RS and EPS percentiles shift slightly at this boundary.
+- **Abandoned street coverage.** 171 stocks were rated on street EPS more than
+  200 days old (118 of them over two years; COKE scored 90 on 2022 figures).
+  Street history more than 120 days behind the GAAP statements now gives way to
+  GAAP, and nothing is rated on figures older than 290 days. On the 2026-12-12
+  data 23 stocks cross the 85 line and 21 lose their rating.
+- **Ticker turnover** (`identity.py`). Fundamentals records carry their company
+  name: a reused ticker starts clean, a renamed one keeps its history and is
+  not marked NEW, and records of departed tickers move to `retired/` in the
+  data store and return if the company relists.
+- **Yahoo price faults.** Reverse splits Yahoo never applied (SKIN, SPWR, NFE)
+  read as 4- to 90-fold gains and earned RS ratings up to 99; the older prices
+  are now rescaled. Histories driven to zero or below by dividend adjustment
+  (DEC, CBIO) use split-only prices.
+- **Survivorship.** Breadth rows from before daily tracking were backfilled from
+  companies still listed at the time, so they omit those that had failed. From
+  here on `archive/universe.csv` records each week's actual universe.
 - **2026-11-13** has no list: the weekly and daily jobs conflicted on push.
 
 **2026-07-05** — v0.3: validated against a captured IBD 85-85 list.

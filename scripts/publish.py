@@ -30,7 +30,9 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from open8585 import charts, street  # noqa: E402
+from open8585.identity import renamed_tickers, sync_records  # noqa: E402
 from open8585.prices import IncompletePrices  # noqa: E402
+from open8585.ratings import MIN_HISTORY_DAYS  # noqa: E402
 from open8585.screen import ScreenConfig, run_screen  # noqa: E402
 from open8585.universe import UniverseError, check_universe, load_universe  # noqa: E402
 
@@ -161,7 +163,12 @@ def main() -> None:
 
     universe = load_universe(args.data_dir / "universe.json", refresh=args.refresh)
     baseline_path = args.archive_dir / "universe.csv"
-    report_universe(universe, load_baseline(baseline_path), args.allow_universe_jump)
+    baseline = load_baseline(baseline_path)
+    report_universe(universe, baseline, args.allow_universe_jump)
+    renames = renamed_tickers(baseline, universe)
+    for action, syms in sync_records(args.data_dir / "fundamentals", universe, renames).items():
+        if syms:
+            print(f"[identity] {len(syms)} {action}: {', '.join(syms[:30])}")
 
     def refresh_street(rated: pd.DataFrame, survivors: pd.DataFrame) -> None:
         # before rating, so quarters reported this week are in this week's ratings
@@ -174,7 +181,13 @@ def main() -> None:
         screen, rated = run_screen(cfg, before_fundamentals=refresh_street)
     except IncompletePrices as exc:
         sys.exit(f"ABORT: {exc}. Nothing was published; rerun later.")
-    prices = pd.read_parquet(args.data_dir / "prices.parquet")
+    # The daily breadth job rates whatever is in the price cache, so leave only
+    # what was rated here plus new issues still building history.
+    prices_path = args.data_dir / "prices.parquet"
+    prices = pd.read_parquet(prices_path)
+    young = prices.groupby("symbol").size().loc[lambda n: n < MIN_HISTORY_DAYS].index
+    prices = prices[prices["symbol"].isin(set(rated["symbol"]) | set(young))]
+    prices.to_parquet(prices_path, index=False)
     # lists are dated by the session they were computed from, not by the clock
     run_date = prices["date"].max().date().isoformat()
 
@@ -206,7 +219,9 @@ def main() -> None:
         p for p in args.archive_dir.glob("screen_*.csv")
         if pd.Timestamp(p.stem.split("_")[1]).isocalendar()[:2] < this_week
     )
-    prev_symbols = set(pd.read_csv(prior[-1])["symbol"]) if prior else set()
+    # a company that only changed ticker is neither a debut nor a drop-off
+    prev_symbols = {renames.get(s, s) for s in
+                    (pd.read_csv(prior[-1], keep_default_na=False)["symbol"] if prior else [])}
     debuts = set(screen["symbol"]) - prev_symbols if prev_symbols else set()
     dropoffs = prev_symbols - set(screen["symbol"])
     screen.to_csv(args.archive_dir / f"screen_{run_date}.csv", index=False)
@@ -215,7 +230,7 @@ def main() -> None:
           f"{prior[-1].name if prior else '(no prior-week baseline yet)'}")
 
     print("[charts] rendering")
-    spx = charts.get_benchmark(args.data_dir / "benchmark.parquet")
+    spx = charts.get_benchmark(args.data_dir / "benchmark.parquet", through=prices["date"].max())
     chart_dir = args.site_dir / "charts"
     # every list member must ship with a chart: --max-charts caps fresh
     # renders for testing, but members whose PNG is missing render anyway
@@ -257,3 +272,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # An abandoned Yahoo call can hang its thread forever, and a normal exit
+    # would wait for it.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

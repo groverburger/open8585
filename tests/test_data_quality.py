@@ -8,7 +8,7 @@ from unittest import mock
 
 import pandas as pd
 
-from open8585 import fundamentals, prices, street, universe
+from open8585 import fundamentals, identity, prices, street, universe
 from scripts import publish
 from open8585.sessions import is_session, last_completed_session
 
@@ -144,6 +144,105 @@ class PriceCompleteness(unittest.TestCase):
         self.assertEqual(prices.readjusted_symbols(old, old), set())
 
 
+    def test_cached_bars_of_a_previous_company_stay_out(self):
+        cached = bars("A", [9, 9, 9], "2026-12-08")
+        out = prices.keep_cached_bars(bars("A", [20, 21], "2026-12-11"), cached)
+        self.assertEqual(out.close.tolist(), [20, 21])
+
+    def download(self, returned, symbols, **kwargs):
+        """download_prices with Yahoo answering only for `returned`."""
+        def fetch(wanted, start, end=None):
+            got = [bars(s, [1, 2, 3]) for s in wanted if s in returned]
+            return pd.concat(got) if got else pd.DataFrame(columns=["date", "symbol", "close"])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(prices, "fetch_bars", side_effect=fetch), \
+             mock.patch.object(prices, "last_completed_session", return_value=self.session):
+            return prices.download_prices(symbols, Path(tmp) / "p.parquet", **kwargs)
+
+    def test_failed_chunk_stops_a_publish(self):
+        symbols = [f"S{i}" for i in range(100)]
+        with self.assertRaises(prices.IncompletePrices):
+            self.download(symbols[:96], symbols, wait_minutes=0)
+        self.assertEqual(self.download(symbols[:99], symbols, wait_minutes=0).symbol.nunique(), 99)
+        self.assertEqual(self.download(symbols[:96], symbols).symbol.nunique(), 96)  # local runs go on
+
+    def test_corrupt_adjustment_uses_split_only_prices(self):
+        def download(tickers, auto_adjust, **_):
+            closes = {"OK": [5, 6, 7], "BAD": [-2, 1, 40] if auto_adjust else [50, 45, 40]}
+            return pd.concat({s: bars(s, closes[s]).drop(columns="symbol").set_index("date")
+                              for s in tickers}, axis=1)
+        with mock.patch.object(prices.yf, "download", side_effect=download):
+            out = prices.fetch_bars(["OK", "BAD"], "2026-12-01")
+        self.assertEqual(out[out.symbol == "BAD"].close.tolist(), [50, 45, 40])
+        self.assertEqual(out[out.symbol == "OK"].close.tolist(), [5, 6, 7])
+
+
+class MissedSplits(unittest.TestCase):
+    def frame(self, closes, volumes):
+        out = bars("A", closes)
+        out["volume"] = volumes
+        return out
+
+    def test_unadjusted_reverse_split_is_rescaled(self):
+        quiet = bars("B", [7.0] * 8)
+        fixed = prices.repair_missed_splits(pd.concat([
+            self.frame([1, 1, 1, 1, 50, 51, 52, 50], [5000] * 4 + [100] * 4), quiet]))
+        a = fixed[fixed.symbol == "A"]
+        self.assertEqual(a.close.tolist(), [50, 50, 50, 50, 50, 51, 52, 50])
+        self.assertEqual(a.volume.tolist(), [100] * 8)
+        self.assertEqual(fixed[fixed.symbol == "B"].close.tolist(), [7.0] * 8)
+        again = prices.repair_missed_splits(fixed)
+        self.assertEqual(again.close.tolist(), fixed.close.tolist())
+
+    def test_two_splits_compound(self):
+        fixed = prices.repair_missed_splits(self.frame(
+            [1, 1, 1, 10, 10, 10, 50, 50, 50], [5000] * 3 + [500] * 3 + [100] * 3))
+        self.assertEqual(fixed.close.tolist(), [50.0] * 9)
+
+    def test_real_moves_are_untouched(self):
+        for closes, volumes in [([1, 1, 1, 1, 5, 5, 5, 5], [100] * 4 + [9000] * 4),   # surge
+                                ([50, 50, 50, 50, 2, 2, 2, 2], [100] * 4 + [9000] * 4),  # crash
+                                ([1, 1, 1, 1, 8, 1, 1, 1], [100] * 4 + [50] * 4)]:  # one bad print
+            self.assertEqual(prices.repair_missed_splits(self.frame(closes, volumes)).close.tolist(), closes)
+
+
+class Identity(unittest.TestCase):
+    def table(self, **names):
+        return pd.DataFrame({"symbol": list(names), "name": list(names.values())})
+
+    def test_same_company(self):
+        for a, b, want in [
+            ("Cullen/Frost Bankers, Inc. Common Stock", "Cullen/Frost Bankers Inc. Common Stock", True),
+            ("Heico Corporation", "Heico Corporation Class A Common Stock", True),
+            ("AH Realty Trust Inc. Common Stock", "AH Realty Trust Common Stock", True),
+            ("Organon & Co. Common Stock", "Orion Genomics Inc. Common Stock", False),
+            ("Acme Holdings Inc. Common Stock", "Zenith Holdings Inc. Common Stock", False)]:
+            self.assertEqual(identity.same_company(a, b), want, (a, b))
+
+    def test_renamed_tickers(self):
+        before = self.table(OLD="Acme Inc. Common Stock", X="Xeno Corp Common Stock", GA="Gem Inc. Class A Common Stock")
+        after = self.table(NEW="Acme, Inc. Common Stock", Y="Yonder Corp Common Stock",
+                           GB="Gem Inc. Class B Common Stock", GC="Gem Inc. Class C Common Stock")
+        self.assertEqual(identity.renamed_tickers(before, after), {"OLD": "NEW"})
+        self.assertEqual(identity.renamed_tickers(None, after), {})
+
+    def test_sync_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fund = Path(tmp)
+            for sym, co in [("KEEP", "Keep Inc."), ("TAKEN", "Deadco Inc."), ("GONE", "Gone Inc."),
+                            ("OLD", "Acme Inc."), ("LEGACY", None)]:
+                (fund / f"{sym}.json").write_text(json.dumps({"symbol": sym, "company": co, "v": sym}))
+            now = self.table(KEEP="Keep Inc.", TAKEN="Freshly Listed Corp", NEW="Acme Inc.", LEGACY="Legacy Inc.")
+            done = identity.sync_records(fund, now, {"OLD": "NEW"})
+            self.assertEqual(done, {"renamed": ["OLD->NEW"], "retired": ["GONE"], "reused": ["TAKEN"], "restored": []})
+            self.assertEqual({p.stem for p in fund.glob("*.json")}, {"KEEP", "NEW", "LEGACY"})
+            self.assertEqual(json.loads((fund / "NEW.json").read_text())["symbol"], "NEW")
+            self.assertEqual(json.loads((fund / "LEGACY.json").read_text())["company"], "Legacy Inc.")
+            # GONE relists; TAKEN still belongs to the new company
+            back = pd.concat([now, self.table(GONE="Gone Inc. Common Stock")])
+            self.assertEqual(identity.sync_records(fund, back, {})["restored"], ["GONE"])
+            self.assertFalse((fund / "TAKEN.json").exists())
+
+
 class StreetEps(unittest.TestCase):
     def rec(self, last_days_ago=None, **extra):
         out = {"q_eps": [["2026-03-31", 1.0]], **extra}
@@ -185,6 +284,28 @@ class StreetEps(unittest.TestCase):
         a = fundamentals.eps_metrics({"symbol": "X", "reported_eps": full})
         b = fundamentals.eps_metrics({"symbol": "X", "reported_eps": full[-24:]})
         self.assertEqual(a, b)
+
+    def test_abandoned_street_coverage_falls_back_to_gaap(self):
+        def quarters(end, n, growth):
+            days = pd.date_range(end=end, periods=n, freq="91D")
+            return [[str(d.date()), growth ** i] for i, d in enumerate(days)]
+        rec = {"symbol": "COKE", "reported_eps": quarters("2022-11-02", 12, 1.5), "q_eps": quarters("2026-09-30", 6, 1.1)}
+        self.assertEqual(fundamentals.eps_metrics(rec)["eps_source"], "diluted")
+        self.assertAlmostEqual(fundamentals.eps_metrics(rec)["eps_q0_growth"], (1.1 ** 4 - 1) * 100)
+        # one quarter behind is an ordinary lag, not lost coverage
+        rec["reported_eps"] = quarters("2026-08-06", 12, 1.5)
+        self.assertEqual(fundamentals.eps_metrics(rec)["eps_source"], "reported")
+        # nothing recent at all: no rating today, but still usable for history
+        dead = {"symbol": "X", "reported_eps": quarters("2013-11-02", 12, 1.5)}
+        self.assertTrue(pd.isna(fundamentals.eps_metrics(dead, pd.Timestamp("2026-12-11"))["eps_q0_growth"]))
+        self.assertFalse(pd.isna(fundamentals.eps_metrics(dead)["eps_q0_growth"]))
+
+    def test_failed_refresh_falls_back_to_cached_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = {"symbol": "X", "fetched_at": 0, "q_eps": [["2026-09-30", 1.0]]}
+            (Path(tmp) / "X.json").write_text(json.dumps(old))
+            with mock.patch.object(fundamentals, "_fetch_one", side_effect=RuntimeError("blocked")):
+                self.assertEqual(fundamentals.fetch_fundamentals(["X"], Path(tmp)), {"X": old})
 
     def test_gaap_refresh_keeps_polling_state(self):
         with tempfile.TemporaryDirectory() as tmp:
