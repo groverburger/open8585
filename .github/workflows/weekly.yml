@@ -17,13 +17,17 @@ on:
     - cron: "0 14 * * 6"
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: "Run this branch's code and push nothing; the result is an artifact"
+        type: boolean
+        default: false
       allow_universe_jump:
         description: "Publish even if the stock universe changed implausibly"
         type: boolean
         default: false
 
 concurrency:
-  group: weekly-screen
+  group: weekly-screen${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -47,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: master
+          ref: ${{ inputs.dry_run && github.ref || 'master' }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -74,7 +78,7 @@ jobs:
         with:
           # not the commit that triggered the run: a queued run would start
           # from stale files and conflict when it pushes
-          ref: master
+          ref: ${{ inputs.dry_run && github.ref || 'master' }}
 
       - uses: actions/setup-python@v6
         with:
@@ -112,7 +116,7 @@ jobs:
         run: python scripts/publish.py $PUBLISH_FLAGS
 
       - name: Save price/universe cache
-        if: always()
+        if: ${{ always() && !inputs.dry_run }}
         uses: actions/cache/save@v5
         with:
           path: |
@@ -123,7 +127,7 @@ jobs:
 
       - name: Push fundamentals store updates
         # also after an aborted publish, so polling progress is not lost
-        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        if: ${{ !cancelled() && !inputs.dry_run && steps.store.outcome == 'success' }}
         env:
           DATA_DEPLOY_KEY: ${{ secrets.DATA_DEPLOY_KEY }}
         run: |
@@ -140,6 +144,7 @@ jobs:
           }
 
       - name: Commit weekly archive to master
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -155,6 +160,7 @@ jobs:
           echo "::error::could not push to master"; exit 1
 
       - name: Force-push site branch (single commit, no history bloat)
+        if: ${{ !inputs.dry_run }}
         run: |
           cd site
           git init -q -b site
@@ -163,3 +169,14 @@ jobs:
           git add -A
           git commit -q -m "Site build $(TZ=America/Los_Angeles date +%F)"
           git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+
+      - name: Keep the dry-run result
+        if: ${{ !cancelled() && inputs.dry_run }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: weekly-dry-run
+          path: |
+            site
+            archive/universe.csv
+            archive/screen_*.csv
+          retention-days: 7
