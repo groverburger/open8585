@@ -158,21 +158,61 @@ def run_screen(
         screen = screen[(screen["eps_rs_sum"] >= cfg.min_eps_rs).fillna(False)]
         print(f"  EPS+RS filter >= {cfg.min_eps_rs}: {len(screen)} remain")
 
-    # One line per company: when multiple share classes pass (e.g. BELFA and
-    # BELFB), keep the class with the higher average daily volume.
+    screen = one_per_company(screen)
+    screen = screen.sort_values(["industry_rank", "symbol"], na_position="last")
+    print(f"  {len(screen)} stocks pass the 85-85 screen")
+
+    return screen.reset_index(drop=True), rated
+
+
+def one_per_company(stocks: pd.DataFrame) -> pd.DataFrame:
+    """One line per company: when several share classes pass (e.g. BELFA and
+    BELFB), keep the class with the higher average daily volume."""
+    if stocks.empty:
+        return stocks
     base_name = (
-        screen["name"]
+        stocks["name"]
+        .fillna(stocks["symbol"])
         .str.lower()
         .str.replace(r"\s+(class|cl\.?)\s+[a-c]\b.*$", "", regex=True)
         .str.replace(r"\s+(common stock|common shares|ordinary shares).*$", "", regex=True)
         .str.strip()
     )
-    screen = screen.loc[screen.groupby(base_name)["adv50"].idxmax()]
+    return stocks.loc[stocks.groupby(base_name)["adv50"].idxmax()]
 
-    screen = screen.sort_values(["industry_rank", "symbol"], na_position="last")
-    print(f"  {len(screen)} stocks pass the 85-85 screen")
 
-    return screen.reset_index(drop=True), rated
+# Best A/D grade the bear list accepts: anything below B- ("not an A or B").
+BEAR_BEST_AD = "C+"
+
+
+def bear_screen(rated: pd.DataFrame, cfg: ScreenConfig | None = None) -> pd.DataFrame:
+    """The mirror image of the 85-85 list, suggested by a reader: liquid
+    stocks that fail every one of its tests.
+
+    Same price and volume floors as the long list; at least 15% below the
+    52-week closing high; RS and EPS ratings both under 85; A/D C+ or worse;
+    and the 8-day moving average below the 50-day. Stocks with no EPS or A/D
+    rating are left out, since they cannot be shown to fail. Weakest EPS+RS
+    first.
+
+    `rated` is run_screen's second return value (ratings for the universe).
+    """
+    cfg = cfg or ScreenConfig()
+    worst = rated["ad_rating"].map(
+        lambda g: ratings.grade_rank(g) >= ratings.grade_rank(BEAR_BEST_AD) if isinstance(g, str) else False)
+    bear = rated[
+        (rated["price"] >= cfg.min_price)
+        & (rated["adv3m"] >= cfg.min_adv)
+        & (rated["pct_off_high"] <= -cfg.max_pct_off_high)
+        & (rated["rs_rating"] < cfg.min_rs)
+        & (rated["eps_rating"] < cfg.min_eps).fillna(False)
+        & worst
+        & (rated["sma8"] < rated["sma50"])
+    ].copy()
+    bear["eps_rs_sum"] = bear["eps_rating"] + bear["rs_rating"]
+    bear["vs_sma50"] = (bear["price"] / bear["sma50"] - 1) * 100
+    bear = one_per_company(bear)
+    return bear.sort_values(["eps_rs_sum", "symbol"]).reset_index(drop=True)
 
 
 DISPLAY_COLUMNS = {

@@ -195,7 +195,8 @@ def compute_price_metrics(prices: pd.DataFrame) -> pd.DataFrame:
 
     Returns one row per symbol: last close, RS raw score, % off 52-week
     high, 50-day and 3-month (63-day) average volume, A/D raw score, weekly price % change,
-    and volume % change vs the 50-day average.
+    volume % change vs the 50-day average, and 8- and 50-day simple moving
+    averages of the close.
     """
     rows = []
     for sym, g in prices.groupby("symbol", sort=False):
@@ -238,6 +239,8 @@ def compute_price_metrics(prices: pd.DataFrame) -> pd.DataFrame:
                 "adv3m": adv3m,
                 "vol_pct_chg": (vol_last / adv50 - 1) * 100 if adv50 > 0 else np.nan,
                 "price_day_chg": price_day_chg,
+                "sma8": close[-8:].mean(),
+                "sma50": close[-50:].mean(),
                 "ad_raw": ad_raw,
                 "history_days": n,
             }

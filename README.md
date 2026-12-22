@@ -38,6 +38,14 @@ python3 run_screen.py --min-ad B- --min-eps-rs 180   # "aggressive"
 python3 run_screen.py --min-ad A- --min-eps-rs 190   # "conservative"
 ```
 
+**[The bear list](https://groverburger.github.io/open8585/bear.html)** is the
+same screen turned upside down: stocks priced ≥ $15 with 3-month average
+volume ≥ 500,000 shares that fail every other test, meaning RS and EPS both
+under 85, A/D C+ or worse, at least 15% below the 52-week closing high, and
+the 8-day moving average under the 50-day. Its `vs50d%` column shows stocks
+that have bounced back above their 50-day line. It is archived weekly as
+`archive/bear_<date>.csv` (code: `bear_screen` in `open8585/screen.py`).
+
 Results go to `output/`, data caches to `data/`. To rebuild the published
 site by hand: `python3 scripts/publish.py`.
 

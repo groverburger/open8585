@@ -33,8 +33,8 @@ from open8585 import charts, street  # noqa: E402
 from open8585.identity import renamed_tickers, sync_records  # noqa: E402
 from open8585.prices import IncompletePrices  # noqa: E402
 from open8585.ratings import MIN_HISTORY_DAYS  # noqa: E402
-from open8585.screen import ScreenConfig, run_screen  # noqa: E402
-from open8585.universe import UniverseError, check_universe, load_universe  # noqa: E402
+from open8585.screen import ScreenConfig, bear_screen, run_screen  # noqa: E402
+from open8585.universe import FUND_INDUSTRIES, UniverseError, check_universe, load_universe  # noqa: E402
 
 
 # This many failed or (for symbols known to have coverage) empty answers in a
@@ -129,6 +129,34 @@ def report_universe(universe: pd.DataFrame, baseline: pd.DataFrame | None, allow
             fh.write("\n\n".join(lines) + "\n")
 
 
+def prior_week_symbols(archive_dir: Path, prefix: str, run_date: str,
+                       renames: dict[str, str]) -> tuple[set[str], str | None]:
+    """Symbols on the newest `prefix`_<date>.csv from an earlier ISO week, and
+    its file name.
+
+    Debuts are WEEK-over-week: "first appearance on the weekly list" is the
+    methodology's signal, so mid-week or same-week reruns never eat a debut.
+    A company that only changed ticker is neither a debut nor a drop-off.
+    """
+    this_week = pd.Timestamp(run_date).isocalendar()[:2]
+    prior = sorted(
+        p for p in archive_dir.glob(f"{prefix}_*.csv")
+        if pd.Timestamp(p.stem.split("_")[1]).isocalendar()[:2] < this_week
+    )
+    if not prior:
+        return set(), None
+    symbols = pd.read_csv(prior[-1], keep_default_na=False)["symbol"]
+    return {renames.get(s, s) for s in symbols}, prior[-1].name
+
+
+def fund_suspects(rated: pd.DataFrame) -> list[str]:
+    """Listings that may be closed-end funds the universe filters missed: a
+    finance industry and no earnings data at all. (Funds report no EPS, which
+    keeps them off both lists; they still count in the RS percentiles.)"""
+    hit = rated["industry"].isin(FUND_INDUSTRIES) & rated["eps_rating"].isna()
+    return sorted(rated.loc[hit, "symbol"])
+
+
 def eps_ttm_series(symbol: str, data_dir: Path) -> pd.Series | None:
     """Trailing-twelve-month EPS by report date, from cached fundamentals."""
     p = data_dir / "fundamentals" / f"{symbol}.json"
@@ -212,36 +240,38 @@ def main() -> None:
     if len(behind) > 0.1 * len(screen):
         print("::warning::over 10% of the list is rated without its latest reported quarter")
 
-    # Debuts are WEEK-over-week: "first appearance on the weekly list" is
-    # the methodology's signal, so the baseline is the newest archive from
-    # a PRIOR ISO week - mid-week or same-week reruns never eat a debut,
-    # and with no prior-week data yet, nothing is marked NEW.
     args.archive_dir.mkdir(parents=True, exist_ok=True)
-    this_week = pd.Timestamp(run_date).isocalendar()[:2]
-    prior = sorted(
-        p for p in args.archive_dir.glob("screen_*.csv")
-        if pd.Timestamp(p.stem.split("_")[1]).isocalendar()[:2] < this_week
-    )
-    # a company that only changed ticker is neither a debut nor a drop-off
-    prev_symbols = {renames.get(s, s) for s in
-                    (pd.read_csv(prior[-1], keep_default_na=False)["symbol"] if prior else [])}
+    prev_symbols, prev_name = prior_week_symbols(args.archive_dir, "screen", run_date, renames)
     debuts = set(screen["symbol"]) - prev_symbols if prev_symbols else set()
     dropoffs = prev_symbols - set(screen["symbol"])
     screen.to_csv(args.archive_dir / f"screen_{run_date}.csv", index=False)
     universe.sort_values("symbol")[["symbol", "name", "industry"]].to_csv(baseline_path, index=False)
     print(f"[diff] {len(debuts)} debuts, {len(dropoffs)} drop-offs vs "
-          f"{prior[-1].name if prior else '(no prior-week baseline yet)'}")
+          f"{prev_name or '(no prior-week baseline yet)'}")
+
+    bear = bear_screen(rated, cfg)
+    prev_bear, prev_bear_name = prior_week_symbols(args.archive_dir, "bear", run_date, renames)
+    bear_debuts = set(bear["symbol"]) - prev_bear if prev_bear else set()
+    bear.to_csv(args.archive_dir / f"bear_{run_date}.csv", index=False)
+    print(f"[bear] {len(bear)} stocks, {len(bear_debuts)} debuts vs "
+          f"{prev_bear_name or '(no prior-week baseline yet)'}")
+
+    suspects = fund_suspects(rated)
+    print(f"[universe] {len(suspects)} finance listings with no earnings data "
+          f"(funds the filters missed?): {', '.join(suspects[:60])}")
 
     print("[charts] rendering")
     spx = charts.get_benchmark(args.data_dir / "benchmark.parquet", through=prices["date"].max())
     chart_dir = args.site_dir / "charts"
+    # both lists link to charts
+    listed = pd.concat([screen, bear[~bear["symbol"].isin(screen["symbol"])]], ignore_index=True)
     # every list member must ship with a chart: --max-charts caps fresh
     # renders for testing, but members whose PNG is missing render anyway
-    members = screen if args.max_charts is None else screen.head(args.max_charts)
+    members = listed if args.max_charts is None else listed.head(args.max_charts)
     want = set(members["symbol"])
-    want |= {s for s in screen["symbol"] if not (chart_dir / f"{s}.png").exists()}
+    want |= {s for s in listed["symbol"] if not (chart_dir / f"{s}.png").exists()}
     rendered = 0
-    for _, row in screen[screen["symbol"].isin(want)].iterrows():
+    for _, row in listed[listed["symbol"].isin(want)].iterrows():
         daily = (prices[prices["symbol"] == row["symbol"]]
                  .set_index("date").sort_index())
         charts.render_chart(row["symbol"], str(row.get("name", "")), daily, spx,
@@ -249,7 +279,7 @@ def main() -> None:
                             eps_ttm=eps_ttm_series(row["symbol"], args.data_dir))
         rendered += 1
     # prune charts for symbols no longer on the list
-    current = set(screen["symbol"])
+    current = set(listed["symbol"])
     pruned = 0
     for png in chart_dir.glob("*.png"):
         if png.stem not in current:
@@ -264,13 +294,14 @@ def main() -> None:
     from open8585.site import build_pages_site  # noqa: E402
     run_stamp = pd.Timestamp.now(tz="America/Los_Angeles").strftime("%Y-%m-%d %H:%M %Z")
     build_pages_site(screen, rated, debuts, dropoffs, run_date, args.site_dir,
-                     assets_dir=ROOT / "assets" / "fonts", run_stamp=run_stamp)
+                     assets_dir=ROOT / "assets" / "fonts", run_stamp=run_stamp,
+                     bear=bear, bear_debuts=bear_debuts)
     from open8585 import breadth  # noqa: E402
     from open8585.site import build_breadth_page  # noqa: E402
     history, added, _ = breadth.update(prices, args.archive_dir / "ad_breadth.csv")
     build_breadth_page(args.archive_dir / "ad_breadth.csv", args.site_dir)
     print(f"[breadth] {added} new session(s) through {history['date'].max():%Y-%m-%d}")
-    print(f"[done] {len(screen)} stocks · site/ ready")
+    print(f"[done] {len(screen)} stocks, {len(bear)} on the bear list · site/ ready")
 
 
 if __name__ == "__main__":
