@@ -217,6 +217,19 @@ class MissedSplits(unittest.TestCase):
         again = prices.repair_missed_splits(fixed)
         self.assertEqual(again.close.tolist(), fixed.close.tolist())
 
+    def test_split_repair_survives_odd_column_types(self):
+        for dtype in ("object", "Int64", "Float64"):
+            raw = self.frame([1, 1, 1, 1, 50, 51, 52, 50], [5000] * 4 + [100] * 4)
+            raw = raw.astype({c: dtype for c in ("open", "high", "low", "close", "volume")})
+            fixed = prices.repair_missed_splits(raw)
+            self.assertEqual(fixed.close.tolist(), [50, 50, 50, 50, 50, 51, 52, 50], dtype)
+
+    def test_empty_download_keeps_prices_numeric(self):
+        with mock.patch.object(prices.yf, "download", return_value=pd.DataFrame()):
+            empty = prices.fetch_bars(["NONE"], "2026-12-01")
+        mixed = pd.concat([bars("A", [1.0, 2.0]), empty], ignore_index=True)
+        self.assertEqual(mixed["close"].dtype, float)
+
     def test_two_splits_compound(self):
         fixed = prices.repair_missed_splits(self.frame(
             [1, 1, 1, 10, 10, 10, 50, 50, 50], [5000] * 3 + [500] * 3 + [100] * 3))
