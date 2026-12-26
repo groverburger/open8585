@@ -66,6 +66,27 @@ NOT_A_FUND = r"realty|real estate|mortgage|property|properties|royalty|royality|
 # NASDAQ keeps some companies in its "Blank Checks" bucket after they complete
 # a merger. Real operating companies go here; everything else there is a shell.
 BLANK_CHECK_KEEP = {"PRE", "TMS", "OXSQ"}  # Prenetics, Teamshares, Oxford Square
+# Closed-end funds whose listing reads like an ordinary company ("Central
+# Securities Corporation Common Stock") under an ordinary industry, so no name
+# rule can tell. Found by hand; publish.py prints new suspects each week.
+KNOWN_FUNDS = {
+    "CET",   # Central Securities
+    "CSQ",   # Calamos Strategic Total Return
+    "DXYZ",  # Destiny Tech100
+    "EQS",   # Equus Total Return
+    "ETO",   # Eaton Vance Tax-Advantaged Global Dividend Opportunities
+    "GAM",   # General American Investors
+    "GLU",   # Gabelli Global Utility & Income
+    "MPV",   # Barings Participation Investors
+    "OXLC",  # Oxford Lane Capital
+    "PDCC",  # Pearl Diver Credit
+    "PSUS",  # Pershing Square USA
+    "PWRL",  # Powerlaw
+    "SOR",   # Source Capital
+    "SPMC",  # Sound Point Meridian Capital
+    "TY",    # Tri-Continental
+    "TYG",   # Tortoise Energy Infrastructure
+}
 
 CACHE_MAX_AGE_DAYS = 3
 # When the screener is down, its last good copy stands in for this long, with
@@ -192,6 +213,7 @@ def exclusion_reasons(df: pd.DataFrame) -> pd.Series:
     sponsored = name.str.contains(FUND_SPONSORS, regex=True)
     mark(fundlike & (industry.isin(FUND_INDUSTRIES) | sponsored), "fund")
     mark(industry == "Trusts Except Educational Religious and Charitable", "fund")
+    mark(df["symbol"].isin(KNOWN_FUNDS), "fund")
     return reason
 
 

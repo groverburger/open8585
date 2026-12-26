@@ -124,7 +124,9 @@ def _download(symbols: list[str], start: str, end: str | None, auto_adjust: bool
             frames.append(tidy)
         print(f"  prices chunk {chunk_no}/{total_chunks}: {len(tidy)} rows", flush=True)
     if not frames:
-        return pd.DataFrame(columns=["date", "symbol", "open", "high", "low", "close", "volume"])
+        # typed, so concatenating it cannot turn real prices into objects
+        return pd.DataFrame({"date": pd.Series(dtype="datetime64[ns]"), "symbol": pd.Series(dtype=str),
+                             **{c: pd.Series(dtype=float) for c in ("open", "high", "low", "close", "volume")}})
     prices = pd.concat(frames, ignore_index=True)
     prices["date"] = pd.to_datetime(prices["date"]).dt.tz_localize(None)
     return prices.dropna(subset=["close"])
@@ -136,6 +138,10 @@ def repair_missed_splits(prices: pd.DataFrame) -> pd.DataFrame:
     Left alone, a 1-for-50 split reads as a 50-fold gain and an RS rating of 99.
     """
     prices = prices.sort_values(["symbol", "date"], ignore_index=True)
+    # Yahoo sometimes hands back a column of Python objects (seen on a
+    # mid-session Monday download), which the arithmetic below cannot use
+    cols = ["open", "high", "low", "close", "volume"]
+    prices[cols] = prices[cols].apply(pd.to_numeric, errors="coerce").astype(float)
     by = prices.groupby("symbol", sort=False)
     gap = prices["open"] / by["close"].shift(1)
     # cheap test first: only symbols with a large gap need the rolling medians
@@ -143,8 +149,6 @@ def repair_missed_splits(prices: pd.DataFrame) -> pd.DataFrame:
     if not suspects.any():
         return prices
     part = prices[suspects].copy()
-    part[["open", "high", "low", "close", "volume"]] = part[
-        ["open", "high", "low", "close", "volume"]].astype(float)
     by = part.groupby("symbol", sort=False)
     before = by["close"].transform(lambda c: c.shift(1).rolling(5, min_periods=1).median())
     after = by["close"].transform(lambda c: c[::-1].rolling(5, min_periods=1).median()[::-1])
@@ -153,7 +157,7 @@ def repair_missed_splits(prices: pd.DataFrame) -> pd.DataFrame:
              & (part["volume"] < usual_volume))
     if not split.any():
         return prices
-    ratio = gap[suspects].round().where(split, 1.0)
+    ratio = gap[suspects].round().where(split.fillna(False).astype(bool), 1.0).astype(float)
     # each bar is scaled by every later split of its symbol
     later = ratio[::-1].groupby(part["symbol"][::-1], sort=False).cumprod()[::-1] / ratio
     for col in ("open", "high", "low", "close"):

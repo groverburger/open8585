@@ -8,7 +8,7 @@ from unittest import mock
 
 import pandas as pd
 
-from open8585 import fundamentals, identity, prices, street, universe
+from open8585 import fundamentals, identity, prices, ratings, screen, street, universe
 from scripts import publish
 from open8585.sessions import is_session, last_completed_session
 
@@ -59,6 +59,8 @@ class UniverseFilters(unittest.TestCase):
             ("debt", "GJS", "Goldman Sachs Group Securities STRATS Trust", "Finance: Consumer Services"),
             ("warrant/right", "XW", "Example Inc. Warrants"),
             ("preferred", "CHSCN", "CHS Inc Preferred Class B Series 2 Reset Rate"),
+            ("fund", "CET", "Central Securities Corporation Common Stock", "Investment Managers"),
+            ("fund", "DXYZ", "Destiny Tech100 Inc. Common Stock", ""),
         ]:
             self.assertEqual(reason(*args), why, args[0])
 
@@ -215,6 +217,19 @@ class MissedSplits(unittest.TestCase):
         again = prices.repair_missed_splits(fixed)
         self.assertEqual(again.close.tolist(), fixed.close.tolist())
 
+    def test_split_repair_survives_odd_column_types(self):
+        for dtype in ("object", "Int64", "Float64"):
+            raw = self.frame([1, 1, 1, 1, 50, 51, 52, 50], [5000] * 4 + [100] * 4)
+            raw = raw.astype({c: dtype for c in ("open", "high", "low", "close", "volume")})
+            fixed = prices.repair_missed_splits(raw)
+            self.assertEqual(fixed.close.tolist(), [50, 50, 50, 50, 50, 51, 52, 50], dtype)
+
+    def test_empty_download_keeps_prices_numeric(self):
+        with mock.patch.object(prices.yf, "download", return_value=pd.DataFrame()):
+            empty = prices.fetch_bars(["NONE"], "2026-12-01")
+        mixed = pd.concat([bars("A", [1.0, 2.0]), empty], ignore_index=True)
+        self.assertEqual(mixed["close"].dtype, float)
+
     def test_two_splits_compound(self):
         fixed = prices.repair_missed_splits(self.frame(
             [1, 1, 1, 10, 10, 10, 50, 50, 50], [5000] * 3 + [500] * 3 + [100] * 3))
@@ -370,6 +385,61 @@ class StreetEps(unittest.TestCase):
             publish.street_eps_refresh(Path(tmp), 60, frame, frame)
         self.assertEqual(len(pauses), 1)
         self.assertEqual(polled, syms[:8] + syms)
+
+
+def rated_row(symbol="ORCL", **kw):
+    row = {"symbol": symbol, "name": f"{symbol} Corp. Common Stock", "industry": "Software",
+           "price": 120.0, "adv3m": 3e7, "adv50": 3e7, "pct_off_high": -51.0, "rs_rating": 35,
+           "eps_rating": 76.0, "ad_rating": "C", "sma8": 106.0, "sma50": 118.0}
+    return {**row, **kw}
+
+
+class BearList(unittest.TestCase):
+    def test_owens_example_and_each_rule(self):
+        cases = {
+            "ORCL": {},  # above its 50-day but the 8-day is below: a member, flagged by vs50
+            "HIGH": {"pct_off_high": -14.9},
+            "RS": {"rs_rating": 85},
+            "EPS": {"eps_rating": 85.0},
+            "NOEPS": {"eps_rating": float("nan")},
+            "AD": {"ad_rating": "B-"},
+            "NOAD": {"ad_rating": None},
+            "TREND": {"sma8": 119.0},
+            "CHEAP": {"price": 14.99},
+            "THIN": {"adv3m": 499_999},
+            "WEAKER": {"rs_rating": 10, "eps_rating": 20.0, "ad_rating": "E"},
+        }
+        rated = pd.DataFrame([rated_row(s, **kw) for s, kw in cases.items()])
+        bear = screen.bear_screen(rated)
+        self.assertEqual(list(bear["symbol"]), ["WEAKER", "ORCL"])
+        self.assertAlmostEqual(bear.set_index("symbol").loc["ORCL", "vs_sma50"], (120 / 118 - 1) * 100)
+        self.assertEqual(bear.set_index("symbol").loc["ORCL", "eps_rs_sum"], 111)
+
+    def test_one_line_per_company(self):
+        rated = pd.DataFrame([rated_row("BELFA", name="Bel Fuse Inc. Class A Common Stock", adv50=1e5),
+                              rated_row("BELFB", name="Bel Fuse Inc. Class B Common Stock", adv50=9e5)])
+        self.assertEqual(list(screen.bear_screen(rated)["symbol"]), ["BELFB"])
+
+    def test_moving_averages(self):
+        closes = [float(c) for c in range(1, 101)]
+        m = ratings.compute_price_metrics(bars("X", closes)).iloc[0]
+        self.assertEqual((m["sma8"], m["sma50"]), (sum(closes[-8:]) / 8, sum(closes[-50:]) / 50))
+
+    def test_debuts_are_week_over_week(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            pd.DataFrame({"symbol": ["A", "OLD"]}).to_csv(d / "bear_2026-12-11.csv", index=False)
+            pd.DataFrame({"symbol": ["A", "B"]}).to_csv(d / "bear_2026-12-16.csv", index=False)  # same week
+            pd.DataFrame({"symbol": ["Z"]}).to_csv(d / "screen_2026-12-11.csv", index=False)
+            got = publish.prior_week_symbols(d, "bear", "2026-12-18", {"OLD": "NEW"})
+            self.assertEqual(got, ({"A", "NEW"}, "bear_2026-12-11.csv"))
+            self.assertEqual(publish.prior_week_symbols(d, "bear", "2026-12-11", {}), (set(), None))
+
+    def test_fund_suspects(self):
+        rated = pd.DataFrame({"symbol": ["FND", "BIO", "MGR", "NEW"],
+                              "industry": ["Investment Managers", "Biotech", "Investment Managers", None],
+                              "eps_rating": [float("nan"), float("nan"), 60.0, float("nan")]})
+        self.assertEqual(publish.fund_suspects(rated), ["FND"])
 
 
 if __name__ == "__main__":

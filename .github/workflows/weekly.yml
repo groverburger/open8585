@@ -179,4 +179,5 @@ jobs:
             site
             archive/universe.csv
             archive/screen_*.csv
+            archive/bear_*.csv
           retention-days: 7

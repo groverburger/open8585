@@ -265,6 +265,20 @@ RATINGS_COLS = [
 ]
 
 
+BEAR_COLS = [
+    ("Symbol", "symbol", "text", "l"), ("Company", "name", "text", "l"),
+    ("Industry Group", "industry", "text", "l"),
+    ("Price", "price", "num", ""), ("OffHi%", "offhigh", "num", ""),
+    ("vs50d%", "vs50", "num", ""), ("RS", "rs", "num", ""),
+    ("EPS", "eps", "num", ""), ("EPS+RS", "epsrs", "num", ""),
+    ("A/D", "ad", "grade", ""),
+]
+
+BEAR_RULES = ("RS and EPS ratings both under 85, A/D C+ or worse, at least 15% below the "
+              "52-week closing high, 8-day moving average under the 50-day, priced $15+, "
+              "3-month average volume 500,000+ shares")
+
+
 def _fmt(val, kind="num", cls=""):
     c = f' class="{cls}"' if cls else ""
     if val is None or pd.isna(val):
@@ -314,6 +328,27 @@ def _screen_rows(screen: pd.DataFrame, debuts: set[str]) -> str:
             + _fmt(r.get("price_day_chg"), "chg")
             + _fmt(r.get("vol_pct_chg"), "chg")
             + _fmt(r.get("eps_q0_growth"), "cap999")
+            + _fmt(r.get("rs_rating"), "int")
+            + _fmt(r.get("eps_rating"), "int")
+            + _fmt(_eps_rs(r), "int")
+            + f'<td data-v="{r.get("ad_rating") or ""}">{r.get("ad_rating") or "–"}</td>'
+            + "</tr>"
+        )
+    return "\n".join(rows)
+
+
+def _bear_rows(bear: pd.DataFrame, debuts: set[str]) -> str:
+    rows = []
+    for _, r in bear.iterrows():
+        star = ' <span class="new">NEW</span>' if r["symbol"] in debuts else ""
+        rows.append(
+            "<tr>"
+            f'<td class="l" data-v="{r["symbol"]}"><a href="charts/{r["symbol"]}.png">{r["symbol"]}</a>{star}</td>'
+            f'<td class="l">{html.escape(str(r.get("name", ""))[:36])}</td>'
+            f'<td class="l">{html.escape(str(r.get("industry") or "").strip()[:34]) or "–"}</td>'
+            + _fmt(r.get("price"))
+            + _fmt(r.get("pct_off_high"), "chg")
+            + _fmt(r.get("vs_sma50"), "chg")
             + _fmt(r.get("rs_rating"), "int")
             + _fmt(r.get("eps_rating"), "int")
             + _fmt(_eps_rs(r), "int")
@@ -437,6 +472,33 @@ def write_list_json(screen: pd.DataFrame, debuts: set[str], dropoffs: set[str],
     (api / "list.json").write_text(json.dumps(payload, indent=1))
 
 
+def write_bear_json(bear: pd.DataFrame, debuts: set[str], run_date: str, run_stamp: str,
+                    site_dir: Path) -> None:
+    """api/bear.json: the bear list, same shape as api/list.json."""
+    def num(v, digits=2):
+        return _jsonable(round(v, digits) if pd.notna(v) else None)
+    stocks = [{
+        "symbol": r["symbol"],
+        "name": str(r.get("name") or ""),
+        "industry": str(r.get("industry") or "") or None,
+        "price": num(r.get("price")),
+        "pct_off_high": num(r.get("pct_off_high"), 1),
+        "pct_vs_50d": num(r.get("vs_sma50"), 1),
+        "rs": _jsonable(r.get("rs_rating")),
+        "eps": _jsonable(r.get("eps_rating")),
+        "eps_rs": _jsonable(r.get("eps_rs_sum")),
+        "ad": str(r.get("ad_rating") or "") or None,
+        "new_this_week": r["symbol"] in debuts,
+        "chart": f"{PAGES_URL}/charts/{r['symbol']}.png",
+    } for _, r in bear.iterrows()]
+    payload = {"generated_at": run_stamp, "data_through": run_date, "count": len(stocks),
+               "screen": BEAR_RULES, "debuts": sorted(debuts), "stocks": stocks,
+               "docs": REPO_URL, "disclaimer": DISCLAIMER}
+    api = site_dir / "api"
+    api.mkdir(parents=True, exist_ok=True)
+    (api / "bear.json").write_text(json.dumps(payload, indent=1))
+
+
 def write_rs_curve(rs_raw: pd.Series, run_date: str, run_stamp: str, site_dir: Path) -> None:
     """api/rs_curve.json: the weekly RS calibration curve.
 
@@ -465,7 +527,8 @@ def write_rs_curve(rs_raw: pd.Series, run_date: str, run_stamp: str, site_dir: P
 
 def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str],
                      dropoffs: set[str], run_date: str, site_dir: Path,
-                     assets_dir: Path | None = None, run_stamp: str | None = None) -> None:
+                     assets_dir: Path | None = None, run_stamp: str | None = None,
+                     bear: pd.DataFrame | None = None, bear_debuts: set[str] = frozenset()) -> None:
     site_dir = Path(site_dir)
     (site_dir / "data").mkdir(parents=True, exist_ok=True)
     stamp = run_stamp or run_date
@@ -490,6 +553,7 @@ def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str]
         f'validated against the commercial originals</p>'
         f'<p class="meta">prices through {run_date} · computed {stamp} · {len(screen)} stocks · '
         f'<a href="{REPO_URL}">methodology &amp; source</a> · '
+        f'<a href="bear.html">bear list</a> · '
         f'<a href="ratings.html">full ratings table</a> · '
         f'<a href="breadth.html">A/D breadth</a> · '
         f'<a href="api/list.json">JSON</a></p>'
@@ -512,8 +576,8 @@ def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str]
     rbody = (
         "<h1>Full ratings table</h1>"
         f'<p class="meta">prices through {run_date} · computed {stamp} · {len(rsorted)} stocks · '
-        f'<a href="index.html">the 85-85 list</a> · <a href="breadth.html">A/D breadth</a> · '
-        f'<a href="{REPO_URL}">methodology</a></p>'
+        f'<a href="index.html">the 85-85 list</a> · <a href="bear.html">bear list</a> · '
+        f'<a href="breadth.html">A/D breadth</a> · <a href="{REPO_URL}">methodology</a></p>'
         + FILTER_UI
         + f'<div class="tbl"><table>{_thead(RATINGS_COLS)}<tbody>\n'
         + _ratings_rows(rsorted)
@@ -522,6 +586,29 @@ def build_pages_site(screen: pd.DataFrame, rated: pd.DataFrame, debuts: set[str]
         + f'<p class="disclaimer">{DISCLAIMER}</p>'
     )
     (site_dir / "ratings.html").write_text(_page("open8585 — full ratings, every US stock", rbody, "ratings.html"))
+
+    if bear is not None:
+        bbody = (
+            "<h1>The bear 85-85 list</h1>"
+            f'<p class="meta">prices through {run_date} · computed {stamp} · {len(bear)} stocks · '
+            f'<a href="index.html">the 85-85 list</a> · <a href="ratings.html">full ratings table</a> · '
+            f'<a href="breadth.html">A/D breadth</a> · <a href="api/bear.json">JSON</a></p>'
+            "<p>The 85-85 list turned upside down: liquid stocks failing every test of the "
+            f"long screen. {BEAR_RULES[0].upper() + BEAR_RULES[1:]}. Weakest EPS+RS first. "
+            "vs50d% is the price against its 50-day average; a stock above it has bounced, and "
+            "the rule of thumb behind this screen is never to short one there. NEW marks first "
+            "appearance vs the prior week. Symbols link to weekly charts.</p>"
+            + FILTER_UI
+            + f'<div class="tbl"><table>{_thead(BEAR_COLS)}<tbody>\n'
+            + _bear_rows(bear, bear_debuts)
+            + "\n</tbody></table></div>"
+            + csv_button(f"open8585_bear_{run_date}.csv", f"data/bear_{run_date}.csv")
+            + f'<p class="disclaimer">{DISCLAIMER}</p>'
+            + LIGHTBOX
+        )
+        (site_dir / "bear.html").write_text(_page("open8585 — the bear 85-85 list", bbody, "bear.html"))
+        write_bear_json(bear, bear_debuts, run_date, stamp, site_dir)
+        bear.to_csv(site_dir / "data" / f"bear_{run_date}.csv", index=False)
 
     write_list_json(screen, debuts, dropoffs, run_date, stamp, site_dir)
     if "rs_raw" in rated.columns:
@@ -561,8 +648,8 @@ def build_breadth_page(csv_path: Path, site_dir: Path) -> None:
     body = (
         "<h1>A/D breadth</h1>"
         f'<p class="meta">through {last:%Y-%m-%d} · updated after every trading day · '
-        f'<a href="index.html">the 85-85 list</a> · <a href="ratings.html">full ratings table</a> · '
-        f'<a href="{REPO_URL}">methodology</a></p>'
+        f'<a href="index.html">the 85-85 list</a> · <a href="bear.html">bear list</a> · '
+        f'<a href="ratings.html">full ratings table</a> · <a href="{REPO_URL}">methodology</a></p>'
         "<p>The share of all rated US stocks holding each Accumulation/Distribution letter "
         "grade (A = heavy accumulation, E = heavy distribution), computed for every session. "
         "A rising A+B share means institutional buying is broadening; a rising D+E share "
