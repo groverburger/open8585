@@ -247,6 +247,7 @@ AMBO,Ambow Education Holding Ltd. American Depository Shares (each representing 
 AMBP,Ardagh Metal Packaging S.A. Ordinary Shares,Containers/Packaging
 AMBQ,Ambiq Micro Inc. Common Stock,Semiconductors
 AMBR,Amber International Holding Limited American Depositary Shares,Finance: Consumer Services
+AMBX,"Ambros Therapeutics, Inc. Common Stock",
 AMC,AMC Entertainment Holdings Inc. Class A Common Stock,Movies/Entertainment
 AMCI,AMC Robotics Corporation Common Stock,Home Furnishings
 AMCR,Amcor plc Ordinary Shares,Miscellaneous manufacturing industries
@@ -499,6 +500,7 @@ AX,Axos Financial Inc. Common Stock,Savings Institutions
 AXG,Solowin Holdings Class A Ordinary Share,Investment Bankers/Brokers/Service
 AXGN,Axogen Inc. Common Stock,Biotechnology: Electromedical & Electrotherapeutic Apparatus
 AXIL,AXIL Brands Inc. Common Stock,Package Goods/Cosmetics
+AXMVV,"Axiom Solutions International, Inc. Common Stock When Issued",
 AXNX,Axonex AI Group Limited Class A Ordinary Shares,Business Services
 AXON,Axon Enterprise Inc. Common Stock,Ordnance And Accessories
 AXP,American Express Company Common Stock,Finance: Consumer Services
@@ -1143,7 +1145,6 @@ COUR,Coursera Inc. Common Stock,Computer Software: Prepackaged Software
 COYA,Coya Therapeutics Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 CP,Canadian Pacific Kansas City Limited Common Shares,Railroads
 CPA,Copa Holdings S.A. Class A Common Stock,Air Freight/Delivery Services
-CPAC,Cementos Pacasmayo S.A.A. American Depositary Shares (Each representing five Common Shares),Building Materials
 CPAY,Corpay Inc. Common Stock,Business Services
 CPB,The Campbell's Company Common Stock,Packaged Foods
 CPBI,Central Plains Bancshares Inc. Common Stock,Savings Institutions
@@ -1523,6 +1524,7 @@ EHGO,Eshallgo International Inc Class A Ordinary Shares,Diversified Commercial S
 EHLD,Euroholdings Ltd. Common Stock,Marine Transportation
 EHTH,eHealth Inc. Common Stock,Specialty Insurers
 EIG,Employers Holdings Inc Common Stock,Property-Casualty Insurers
+EIGQ,"EigenQ Holdings, Inc. Common Stock",
 EIKN,Eikon Therapeutics Inc. Common Stock,Biotechnology: Biological Products (No Diagnostic Substances)
 EIX,Edison International Common Stock,Electric Utilities: Central
 EJH,E-Home Household Service Holdings Limited Ordinary Shares,Other Consumer Services
@@ -1698,7 +1700,6 @@ FBIO,Fortress Biotech Inc. Common Stock,Biotechnology: Pharmaceutical Preparatio
 FBIZ,First Business Financial Services Inc. Common Stock,Major Banks
 FBK,FB Financial Corporation Common Stock,Major Banks
 FBLA,FB Bancorp Inc. Common Stock,Banks
-FBLG,FibroBiologics Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 FBNC,First Bancorp Common Stock,Major Banks
 FBP,First BanCorp. New Common Stock,Major Banks
 FBRT,Franklin BSP Realty Trust Inc. Common Stock,Real Estate Investment Trusts
@@ -1779,6 +1780,7 @@ FJET,Starfighters Space Inc. Common Stock,Air Freight/Delivery Services
 FKWL,Franklin Wireless Corp. Common Stock,Telecommunications Equipment
 FLD,Fold Holdings Inc. Class A Common Stock,Finance: Consumer Services
 FLEX,Flex Ltd. Ordinary Shares,Electrical Products
+FLEXV,Flex Ltd. Ex Distribution When Issued Ordinary Shares,
 FLG,Flagstar Bank N.A. Common Stock,Banks
 FLGT,Fulgent Genetics Inc. Common Stock,Medical Specialities
 FLL,Full House Resorts Inc. Common Stock,Hotels/Resorts
@@ -2007,6 +2009,7 @@ GLP,Global Partners LP Common Units representing Limited Partner Interests,Oil R
 GLPI,Gaming and Leisure Properties Inc. Common Stock,Real Estate Investment Trusts
 GLRE,Greenlight Capital Re Ltd. Class A Ordinary Shares,Property-Casualty Insurers
 GLSI,Greenwich LifeSciences Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
+GLTK,GlobalTech Corporation Common Stock,
 GLUE,Monte Rosa Therapeutics Inc. Common Stock,Biotechnology: Biological Products (No Diagnostic Substances)
 GLW,Corning Incorporated Common Stock,Telecommunications Equipment
 GLXG,Galaxy Payroll Group Limited Class A Ordinary Shares,Diversified Commercial Services
@@ -2223,7 +2226,6 @@ HOUR,Hour Loop Inc. Common Stock,Catalog/Specialty Distribution
 HOV,Hovnanian Enterprises Inc. Class A Common Stock,Homebuilding
 HOVNP,Hovnanian Enterprises Inc Dep Shr Srs A Pfd,Homebuilding
 HOVR,New Horizon Aircraft Ltd. Class A Ordinary Share,Aerospace
-HOWL,Werewolf Therapeutics Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 HP,Helmerich & Payne Inc. Common Stock,Oil & Gas Production
 HPAI,Helport AI Limited Ordinary Shares,Computer Software: Prepackaged Software
 HPE,Hewlett Packard Enterprise Company Common Stock,Retail: Computer Software & Peripheral Equipment
@@ -2253,12 +2255,12 @@ HST,Host Hotels & Resorts Inc. Common Stock,Real Estate Investment Trusts
 HSTM,HealthStream Inc. Common Stock,Computer Software: Programming Data Processing
 HSY,The Hershey Company Common Stock,Specialty Foods
 HTB,HomeTrust Bancshares Inc. Common Stock,Savings Institutions
-HTCO,High-Trend International Group Class A Ordinary Shares,Marine Transportation
 HTCR,Heartcore Enterprises Inc. Common Stock,EDP Services
 HTFL,Heartflow Inc. Common Stock,Medical/Dental Instruments
 HTGC,Hercules Capital Inc. Common Stock,Investment Managers
 HTH,Hilltop Holdings Inc.,Major Banks
 HTHT,H World Group Limited American Depositary Shares,Hotels/Resorts
+HTI,High-Trend International Group Class A Ordinary Shares,
 HTLD,Heartland Express Inc. Common Stock,Trucking Freight/Courier Services
 HTLM,HomesToLife Ltd Ordinary Shares,Other Specialty Stores
 HTO,H2O America Common Stock,Water Supply
@@ -2567,6 +2569,7 @@ KB,KB Financial Group Inc,Commercial Banks
 KBDC,Kayne Anderson BDC Inc. Common Stock,
 KBH,KB Home Common Stock,Homebuilding
 KBR,KBR Inc. Common Stock,Military/Government/Technical
+KBR-V,"KBR, Inc. Common Stock When-Issued",Military/Government/Technical
 KBSX,FST Corp. Ordinary Shares,Recreational Games/Products/Toys
 KC,Kingsoft Cloud Holdings Limited American Depositary Shares,Computer Software: Prepackaged Software
 KD,Kyndryl Holdings Inc. Common Stock,EDP Services
@@ -2787,7 +2790,6 @@ LOAN,Manhattan Bridge Capital Inc,Real Estate Investment Trusts
 LOAR,Loar Holdings Inc. Common Stock,Military/Government/Technical
 LOB,Live Oak Bancshares Inc. Common Stock,Major Banks
 LOBO,LOBO TECHNOLOGIES LTD. Class A Ordinary Shares,Motor Vehicles
-LOCL,Local Bounti Corporation Common Stock,Farming/Seeds/Milling
 LOCO,El Pollo Loco Holdings Inc. Common Stock,Restaurants
 LODE,Comstock Inc. Common Stock,Major Chemicals
 LOGI,Logitech International S.A. Ordinary Shares,Computer peripheral equipment
@@ -3122,6 +3124,7 @@ MTUS,Metallus Inc. Common Shares,Steel/Iron Ore
 MTVA,MetaVia Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 MTW,Manitowoc Company Inc. (The) Common Stock,Construction/Ag Equipment/Trucks
 MTX,Minerals Technologies Inc. Common Stock,Major Chemicals
+MTXL,"Eos SENOLYTIX, Inc. Common Stock",
 MTZ,MasTec Inc. Common Stock,Water Sewer Pipeline Comm & Power Line Construction
 MU,Micron Technology Inc. Common Stock,Semiconductors
 MUFG,Mitsubishi UFJ Financial Group Inc. Common Stock,Commercial Banks
@@ -3812,7 +3815,6 @@ PTON,Peloton Interactive Inc. Class A Common Stock,Recreational Games/Products/T
 PTRN,Pattern Group Inc. Series A Common Stock,Catalog/Specialty Distribution
 PUBM,PubMatic Inc. Class A Common Stock,Computer Software: Programming Data Processing
 PUK,Prudential Public Limited Company Common Stock,Life Insurance
-PULM,Pulmatrix Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 PUMP,ProPetro Holding Corp. Common Stock,Oilfield Services/Equipment
 PURR,Hyperliquid Strategies Inc Common Stock,Finance: Consumer Services
 PUSA,Powerus Corporation Common Stock,Hotels/Resorts
@@ -4287,7 +4289,6 @@ SMR,NuScale Power Corporation Class A Common Stock,Metal Fabrications
 SMRT,SmartRent Inc. Class A Common Stock,EDP Services
 SMSI,Smith Micro Software Inc. Common Stock,Computer Software: Prepackaged Software
 SMTC,Semtech Corporation Common Stock,Semiconductors
-SMTI,Sanara MedTech Inc. Common Stock,Industrial Specialties
 SMTK,SmartKem Inc. Common Stock,Semiconductors
 SMWB,Similarweb Ltd. Ordinary Shares,Computer Software: Programming Data Processing
 SMX,SMX (Security Matters) Public Limited Company Ordinary Shares,Industrial Machinery/Components
@@ -4744,6 +4745,7 @@ TXT,Textron Inc. Common Stock,Aerospace
 TYGO,Tigo Energy Inc. Common Stock,Semiconductors
 TYL,Tyler Technologies Inc. Common Stock,Computer Software: Prepackaged Software
 TYRA,Tyra Biosciences Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
+TZIC-V,"Trinzic, Inc. Common Stock When-Issued",
 TZOO,Travelzoo Common Stock,Advertising
 U,Unity Software Inc. Common Stock,Computer Software: Prepackaged Software
 UA,Under Armour Inc. Class C Common Stock,Apparel
@@ -4805,7 +4807,6 @@ UP,Wheels Up Experience Inc. Class A Common Stock,Transportation Services
 UPB,Upstream Bio Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 UPBD,Upbound Group Inc. Common Stock,Diversified Commercial Services
 UPC,Universe Pharmaceuticals Inc. Class A Ordinary Shares,Biotechnology: Pharmaceutical Preparations
-UPLD,Upland Software Inc. Common Stock,Computer Software: Prepackaged Software
 UPS,United Parcel Service Inc. Common Stock,Trucking Freight/Courier Services
 UPST,Upstart Holdings Inc. Common stock,Finance: Consumer Services
 UPWK,Upwork Inc. Common Stock,EDP Services
@@ -4938,7 +4939,6 @@ VRCA,Verrica Pharmaceuticals Inc. Common Stock,Biotechnology: Pharmaceutical Pre
 VRDN,Viridian Therapeutics Inc. Common Stock,Biotechnology: Pharmaceutical Preparations
 VREX,Varex Imaging Corporation Common Stock,Industrial Machinery/Components
 VRM,Vroom Inc. Common Stock,Retail-Auto Dealers and Gas Stations
-VRNS,Varonis Systems Inc. Common Stock,Computer Software: Prepackaged Software
 VRRM,Verra Mobility Corporation Class A Common Stock,Transportation Services
 VRSA,Versa Bancorp Common Stock,Commercial Banks
 VRSK,Verisk Analytics Inc. Common Stock,EDP Services
