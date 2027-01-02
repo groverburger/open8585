@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>open8585 — The 85-85 growth screen, rebuilt in the open</title>
+<meta name="description" content="A weekly screen for stocks rated 85+ on both earnings growth and price strength. Proprietary Wall Street ratings reverse-engineered from public data, validated against the originals, recomputed every Friday.">
+<meta property="og:title" content="open8585 — The 85-85 growth screen, rebuilt in the open">
+<meta property="og:description" content="A weekly screen for stocks rated 85+ on both earnings growth and price strength. Proprietary Wall Street ratings reverse-engineered from public data, validated against the originals, recomputed every Friday.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://groverburger.github.io/open8585/">
+<meta property="og:image" content="https://groverburger.github.io/open8585/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family:"Berkeley Mono"; src:url("fonts/BerkeleyMono-Regular.woff2") format("woff2");
+             font-weight:400; font-display:swap; }
+@font-face { font-family:"Berkeley Mono"; src:url("fonts/BerkeleyMono-Bold.woff2") format("woff2");
+             font-weight:700; font-display:swap; }
+:root { --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:#e1e0d9;
+        --surface:#fcfcfb; --accent:#2a78d6; --down:#a83232; --up-t:#006300; }
+* { box-sizing:border-box; }
+body { font-family:"Berkeley Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+       color:var(--ink); background:var(--surface); margin:0; padding:18px 20px;
+       font-size:13px; }
+h1 { font-size:17px; margin:0 0 2px; }
+p { color:var(--ink2); line-height:1.45; max-width:88ch; margin:6px 0; }
+a { color:var(--accent); }
+.meta { color:var(--muted); font-size:12px; }
+input.filter { font:inherit; padding:5px 9px; margin:10px 0 6px; width:min(560px,100%);
+               border:1px solid var(--line); border-radius:4px;
+               background:var(--surface); color:var(--ink); }
+.hint { color:var(--muted); font-size:11px; margin:0 0 8px; }
+.count { color:var(--ink2); font-size:12px; margin-left:8px; }
+.tbl { overflow-x:auto; }
+table { border-collapse:collapse; font-variant-numeric:tabular-nums; }
+th,td { padding:3px 9px; text-align:right; border-bottom:1px solid var(--line);
+        white-space:nowrap; }
+th { color:var(--ink2); font-weight:700; position:sticky; top:0;
+     background:var(--surface); cursor:pointer; user-select:none; }
+th:after { content:""; }
+th.asc:after { content:" \2191"; } th.desc:after { content:" \2193"; }
+td.l, th.l { text-align:left; }
+tr:hover td { background:#f4f3f0; }
+.new { color:var(--up-t); font-weight:700; font-size:11px; }
+.pos { color:var(--up-t); } .neg { color:var(--down); }
+.disclaimer { color:var(--muted); font-size:11px; margin-top:28px; max-width:88ch; }
+td.t999 { text-decoration:underline dotted var(--muted); text-underline-offset:2px; cursor:help; }
+.foot-actions { margin-top:14px; }
+button.dlcsv { font:inherit; padding:5px 10px; border:1px solid var(--line); border-radius:4px;
+               background:var(--surface); color:var(--ink); cursor:pointer; }
+button.dlcsv:hover { background:#f4f3f0; }
+#lightbox { position:fixed; inset:0; background:rgba(11,11,11,0.55); display:flex;
+            align-items:center; justify-content:center; z-index:10; }
+#lightbox[hidden] { display:none; }
+.lb-inner { background:var(--surface); border-radius:6px; padding:10px 10px 6px;
+            max-width:min(96vw, 1000px); box-shadow:0 8px 40px rgba(11,11,11,0.35); }
+.lb-inner img { display:block; max-width:100%; max-height:82vh; }
+.lb-cap { display:flex; justify-content:space-between; color:var(--muted);
+          font-size:11px; padding:6px 2px 2px; }
+.lb-cap a { color:var(--accent); }
+img.figure { display:block; width:100%; max-width:1000px; height:auto; margin:10px 0 6px;
+             border:1px solid var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+<h1>The open 85-85 list</h1><p class="meta">the 85-85 growth screen, rebuilt in the open &middot; formulas public &middot; validated against the commercial originals</p><p class="meta">prices through 2026-12-31 · computed 2027-01-01 19:12 PST · 98 stocks · <a href="https://github.com/groverburger/open8585">methodology &amp; source</a> · <a href="bear.html">bear list</a> · <a href="ratings.html">full ratings table</a> · <a href="breadth.html">A/D breadth</a> · <a href="api/list.json">JSON</a></p><p>Stocks with EPS and RS ratings of 85+ (percentile-ranked 1&ndash;99 against the full US stock universe), priced $15+, within 15% of their 52-week closing high, 3-month average volume 500,000+ shares. NEW marks first appearance vs the prior week's list &mdash; the methodology's highest-signal event. Symbols link to weekly charts.</p><input class="filter" placeholder="filter: e.g.  semiconductor rs>=90 ad>=B-" spellcheck="false"><span class="count"></span><p class="hint">bare words match symbol/name/industry &middot; col&gt;=value filters numerically (keys: rs, eps, epsrs, ad, price&hellip;) &middot; -term excludes (quote phrases: -&quot;real estate&quot; drops REITs) &middot; expressions stack with AND &middot; click headers to sort &middot; the query lives in the URL, bookmark it</p><p class='meta'>dropped since last week: CARS, COKE, CTAS, EAT, GEN, LOAR, MCK, MPWR, MTCH, NTAP, PANW, PAYS, RRC, SWK, TW, V</p><div class="tbl"><table><thead><tr><th class="l" data-key="symbol" data-type="text">Symbol</th><th class="l" data-key="name" data-type="text">Company</th><th class="l" data-key="industry" data-type="text">Industry Group</th><th class="" data-key="price" data-type="num">Price</th><th class="" data-key="chg" data-type="num">Chg%</th><th class="" data-key="volchg" data-type="num">Vol%</th><th class="" data-key="epschg" data-type="num">EPS%</th><th class="" data-key="rs" data-type="num">RS</th><th class="" data-key="eps" data-type="num">EPS</th><th class="" data-key="epsrs" data-type="num">EPS+RS</th><th class="" data-key="ad" data-type="grade">A/D</th></tr></thead><tbody>
+<tr><td class="l" data-v="COP"><a href="charts/COP.png">COP</a> <span class="new">NEW</span></td><td class="l">ConocoPhillips Common Stock</td><td class="l">Integrated oil Companies</td><td data-v="139.42">139.42</td><td class="pos" data-v="0.74">+0.7</td><td class="pos" data-v="7.82">+7.8</td><td data-v="103">103</td><td data-v="88">88</td><td data-v="94">94</td><td data-v="182">182</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="CVX"><a href="charts/CVX.png">CVX</a> <span class="new">NEW</span></td><td class="l">Chevron Corporation Common Stock</td><td class="l">Integrated oil Companies</td><td data-v="215.87">215.87</td><td class="pos" data-v="1.29">+1.3</td><td class="pos" data-v="55.15">+55.2</td><td data-v="185">185</td><td data-v="86">86</td><td data-v="94">94</td><td data-v="180">180</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="PSX"><a href="charts/PSX.png">PSX</a></td><td class="l">Phillips 66 Common Stock</td><td class="l">Integrated oil Companies</td><td data-v="260.28">260.28</td><td class="pos" data-v="0.05">+0.1</td><td class="neg" data-v="-43.75">-43.7</td><td data-v="459">459</td><td data-v="94">94</td><td data-v="90">90</td><td data-v="184">184</td><td data-v="E">E</td></tr>
+<tr><td class="l" data-v="SU"><a href="charts/SU.png">SU</a> <span class="new">NEW</span></td><td class="l">Suncor Energy  Inc. Common Stock</td><td class="l">Integrated oil Companies</td><td data-v="68.85">68.85</td><td class="pos" data-v="0.54">+0.5</td><td class="neg" data-v="-67.81">-67.8</td><td data-v="168">168</td><td data-v="85">85</td><td data-v="97">97</td><td data-v="182">182</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="PACS"><a href="charts/PACS.png">PACS</a></td><td class="l">PACS Group Inc. Common Stock</td><td class="l">Hospital/Nursing Management</td><td data-v="49.51">49.51</td><td class="neg" data-v="-2.02">-2.0</td><td class="neg" data-v="-29.44">-29.4</td><td data-v="40">40</td><td data-v="90">90</td><td data-v="85">85</td><td data-v="175">175</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="THC"><a href="charts/THC.png">THC</a></td><td class="l">Tenet Healthcare Corporation Common </td><td class="l">Hospital/Nursing Management</td><td data-v="304.44">304.44</td><td class="neg" data-v="-0.68">-0.7</td><td class="neg" data-v="-41.60">-41.6</td><td data-v="79">79</td><td data-v="94">94</td><td data-v="95">95</td><td data-v="189">189</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="FOXA"><a href="charts/FOXA.png">FOXA</a></td><td class="l">Fox Corporation Class A Common Stock</td><td class="l">Broadcasting</td><td data-v="73.55">73.55</td><td class="neg" data-v="-0.85">-0.8</td><td class="pos" data-v="24.77">+24.8</td><td data-v="68">68</td><td data-v="85">85</td><td data-v="87">87</td><td data-v="172">172</td><td data-v="D+">D+</td></tr>
+<tr><td class="l" data-v="ASC"><a href="charts/ASC.png">ASC</a></td><td class="l">Ardmore Shipping Corporation Common </td><td class="l">Marine Transportation</td><td data-v="21.38">21.38</td><td class="pos" data-v="0.61">+0.6</td><td class="neg" data-v="-45.30">-45.3</td><td data-v="29">29</td><td data-v="95">95</td><td data-v="95">95</td><td data-v="190">190</td><td data-v="B">B</td></tr>
+<tr><td class="l" data-v="CMBT"><a href="charts/CMBT.png">CMBT</a></td><td class="l">CMB.TECH NV Ordinary Shares</td><td class="l">Marine Transportation</td><td data-v="21.86">21.86</td><td class="pos" data-v="0.18">+0.2</td><td class="neg" data-v="-49.59">-49.6</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="97">97</td><td data-v="96">96</td><td data-v="193">193</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="DHT"><a href="charts/DHT.png">DHT</a></td><td class="l">DHT Holdings Inc.</td><td class="l">Marine Transportation</td><td data-v="25.51">25.51</td><td class="pos" data-v="0.55">+0.6</td><td class="neg" data-v="-51.30">-51.3</td><td data-v="418">418</td><td data-v="96">96</td><td data-v="99">99</td><td data-v="195">195</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="ECO"><a href="charts/ECO.png">ECO</a></td><td class="l">Okeanis Eco Tankers Corp. Common Sto</td><td class="l">Marine Transportation</td><td data-v="96.16">96.16</td><td class="pos" data-v="1.41">+1.4</td><td class="neg" data-v="-48.91">-48.9</td><td data-v="896">896</td><td data-v="99">99</td><td data-v="98">98</td><td data-v="197">197</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="FRO"><a href="charts/FRO.png">FRO</a></td><td class="l">Frontline Plc Ordinary Shares</td><td class="l">Marine Transportation</td><td data-v="54.87">54.87</td><td class="pos" data-v="1.55">+1.6</td><td class="neg" data-v="-39.06">-39.1</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="97">97</td><td data-v="99">99</td><td data-v="196">196</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="INSW"><a href="charts/INSW.png">INSW</a></td><td class="l">International Seaways Inc. Common St</td><td class="l">Marine Transportation</td><td data-v="117.76">117.76</td><td class="pos" data-v="1.00">+1.0</td><td class="neg" data-v="-33.11">-33.1</td><td data-v="408">408</td><td data-v="97">97</td><td data-v="99">99</td><td data-v="196">196</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="LPG"><a href="charts/LPG.png">LPG</a></td><td class="l">Dorian LPG Ltd. Common Stock</td><td class="l">Marine Transportation</td><td data-v="50.84">50.84</td><td class="pos" data-v="0.85">+0.9</td><td class="neg" data-v="-29.91">-29.9</td><td data-v="164">164</td><td data-v="95">95</td><td data-v="95">95</td><td data-v="190">190</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="SBLK"><a href="charts/SBLK.png">SBLK</a></td><td class="l">Star Bulk Carriers Corp. Common Shar</td><td class="l">Marine Transportation</td><td data-v="29.46">29.46</td><td class="neg" data-v="-0.07">-0.1</td><td class="neg" data-v="-54.15">-54.2</td><td data-v="341">341</td><td data-v="89">89</td><td data-v="87">87</td><td data-v="176">176</td><td data-v="D">D</td></tr>
+<tr><td class="l" data-v="STNG"><a href="charts/STNG.png">STNG</a> <span class="new">NEW</span></td><td class="l">Scorpio Tankers Inc. Common Shares</td><td class="l">Marine Transportation</td><td data-v="84.01">84.01</td><td class="pos" data-v="0.19">+0.2</td><td class="neg" data-v="-67.18">-67.2</td><td data-v="67">67</td><td data-v="86">86</td><td data-v="86">86</td><td data-v="172">172</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="TRMD"><a href="charts/TRMD.png">TRMD</a></td><td class="l">TORM plc Class A Common Stock</td><td class="l">Marine Transportation</td><td data-v="40.23">40.23</td><td class="neg" data-v="-0.12">-0.1</td><td class="neg" data-v="-23.16">-23.2</td><td data-v="112">112</td><td data-v="96">96</td><td data-v="86">86</td><td data-v="182">182</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="ARMK"><a href="charts/ARMK.png">ARMK</a></td><td class="l">Aramark Common Stock</td><td class="l">Restaurants</td><td data-v="59.46">59.46</td><td class="neg" data-v="-1.34">-1.3</td><td class="neg" data-v="-55.14">-55.1</td><td data-v="25">25</td><td data-v="89">89</td><td data-v="93">93</td><td data-v="182">182</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="AER"><a href="charts/AER.png">AER</a></td><td class="l">AerCap Holdings N.V. Ordinary Shares</td><td class="l">Diversified Commercial Services</td><td data-v="173.54">173.54</td><td class="neg" data-v="-2.31">-2.3</td><td class="neg" data-v="-53.26">-53.3</td><td data-v="32">32</td><td data-v="87">87</td><td data-v="91">91</td><td data-v="178">178</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="TRGP"><a href="charts/TRGP.png">TRGP</a></td><td class="l">Targa Resources Inc. Common Stock</td><td class="l">Natural Gas Distribution</td><td data-v="311.31">311.31</td><td class="neg" data-v="-2.31">-2.3</td><td class="pos" data-v="47.09">+47.1</td><td data-v="23">23</td><td data-v="90">90</td><td data-v="98">98</td><td data-v="188">188</td><td data-v="C+">C+</td></tr>
+<tr><td class="l" data-v="URI"><a href="charts/URI.png">URI</a></td><td class="l">United Rentals Inc. Common Stock</td><td class="l">Diversified Commercial Services</td><td data-v="1090.22">1,090.22</td><td class="neg" data-v="-2.67">-2.7</td><td class="neg" data-v="-49.47">-49.5</td><td data-v="33">33</td><td data-v="85">85</td><td data-v="87">87</td><td data-v="172">172</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="ANET"><a href="charts/ANET.png">ANET</a></td><td class="l">Arista Networks Inc. Common Stock</td><td class="l">Computer Communications Equipment</td><td data-v="228.02">228.02</td><td class="neg" data-v="-2.24">-2.2</td><td class="neg" data-v="-41.64">-41.6</td><td data-v="60">60</td><td data-v="95">95</td><td data-v="99">99</td><td data-v="194">194</td><td data-v="A">A</td></tr>
+<tr><td class="l" data-v="CSCO"><a href="charts/CSCO.png">CSCO</a></td><td class="l">Cisco Systems Inc. Common Stock (DE)</td><td class="l">Computer Communications Equipment</td><td data-v="134.31">134.31</td><td class="neg" data-v="-2.23">-2.2</td><td class="neg" data-v="-9.00">-9.0</td><td data-v="40">40</td><td data-v="95">95</td><td data-v="87">87</td><td data-v="182">182</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="TGT"><a href="charts/TGT.png">TGT</a></td><td class="l">Target Corporation Common Stock</td><td class="l">Department/Specialty Retail Stores</td><td data-v="156.95">156.95</td><td class="neg" data-v="-0.92">-0.9</td><td class="neg" data-v="-27.48">-27.5</td><td data-v="49">49</td><td data-v="88">88</td><td data-v="88">88</td><td data-v="176">176</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="SLDE"><a href="charts/SLDE.png">SLDE</a></td><td class="l">Slide Insurance Holdings Inc. Common</td><td class="l">Property-Casualty Insurers</td><td data-v="25.92">25.92</td><td class="neg" data-v="-1.71">-1.7</td><td class="neg" data-v="-43.00">-43.0</td><td data-v="38">38</td><td data-v="92">92</td><td data-v="91">91</td><td data-v="183">183</td><td data-v="B">B</td></tr>
+<tr><td class="l" data-v="NEO"><a href="charts/NEO.png">NEO</a></td><td class="l">NeoGenomics Inc. Common Stock</td><td class="l">Precision Instruments</td><td data-v="17.96">17.96</td><td class="neg" data-v="-1.54">-1.5</td><td class="neg" data-v="-43.45">-43.4</td><td data-v="133">133</td><td data-v="94">94</td><td data-v="86">86</td><td data-v="180">180</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="P"><a href="charts/P.png">P</a></td><td class="l">Everpure Inc. Class A common stock</td><td class="l">Electronic Components</td><td data-v="136.02">136.02</td><td class="neg" data-v="-2.26">-2.3</td><td class="neg" data-v="-47.07">-47.1</td><td data-v="48">48</td><td data-v="96">96</td><td data-v="94">94</td><td data-v="190">190</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="CDNA"><a href="charts/CDNA.png">CDNA</a></td><td class="l">CareDx Inc. Common Stock</td><td class="l">Medical Specialities</td><td data-v="80.40">80.40</td><td class="neg" data-v="-0.98">-1.0</td><td class="neg" data-v="-44.79">-44.8</td><td data-v="150">150</td><td data-v="99">99</td><td data-v="87">87</td><td data-v="186">186</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="CON"><a href="charts/CON.png">CON</a></td><td class="l">Concentra Group Holdings Parent Inc.</td><td class="l">Medical Specialities</td><td data-v="45.40">45.40</td><td class="neg" data-v="-0.96">-1.0</td><td class="neg" data-v="-26.70">-26.7</td><td data-v="33">33</td><td data-v="97">97</td><td data-v="89">89</td><td data-v="186">186</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="LNG"><a href="charts/LNG.png">LNG</a></td><td class="l">Cheniere Energy Inc. Common Stock</td><td class="l">Oil/Gas Transmission</td><td data-v="311.78">311.78</td><td class="neg" data-v="-1.91">-1.9</td><td class="neg" data-v="-31.85">-31.8</td><td data-v="37">37</td><td data-v="89">89</td><td data-v="95">95</td><td data-v="184">184</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="LB"><a href="charts/LB.png">LB</a></td><td class="l">LandBridge Corporation Class A Commo</td><td class="l">Oil &amp; Gas Production</td><td data-v="81.93">81.93</td><td class="neg" data-v="-3.42">-3.4</td><td class="neg" data-v="-26.15">-26.1</td><td data-v="300">300</td><td data-v="86">86</td><td data-v="98">98</td><td data-v="184">184</td><td data-v="D">D</td></tr>
+<tr><td class="l" data-v="RHP"><a href="charts/RHP.png">RHP</a> <span class="new">NEW</span></td><td class="l">Ryman Hospitality Properties Inc. (R</td><td class="l">Real Estate Investment Trusts</td><td data-v="127.87">127.87</td><td class="neg" data-v="-1.36">-1.4</td><td class="neg" data-v="-47.96">-48.0</td><td data-v="27">27</td><td data-v="85">85</td><td data-v="87">87</td><td data-v="172">172</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="WELL"><a href="charts/WELL.png">WELL</a></td><td class="l">Welltower Inc. Common Stock</td><td class="l">Real Estate Investment Trusts</td><td data-v="257.01">257.01</td><td class="neg" data-v="-1.80">-1.8</td><td class="neg" data-v="-10.39">-10.4</td><td data-v="22">22</td><td data-v="86">86</td><td data-v="89">89</td><td data-v="175">175</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="ATI"><a href="charts/ATI.png">ATI</a></td><td class="l">ATI Inc. Common Stock</td><td class="l">Steel/Iron Ore</td><td data-v="215.17">215.17</td><td class="neg" data-v="-3.39">-3.4</td><td class="neg" data-v="-36.04">-36.0</td><td data-v="72">72</td><td data-v="92">92</td><td data-v="99">99</td><td data-v="191">191</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="HTHT"><a href="charts/HTHT.png">HTHT</a></td><td class="l">H World Group Limited American Depos</td><td class="l">Hotels/Resorts</td><td data-v="53.51">53.51</td><td class="neg" data-v="-0.37">-0.4</td><td class="neg" data-v="-64.50">-64.5</td><td data-v="31">31</td><td data-v="87">87</td><td data-v="89">89</td><td data-v="176">176</td><td data-v="C+">C+</td></tr>
+<tr><td class="l" data-v="LTH"><a href="charts/LTH.png">LTH</a></td><td class="l">Life Time Group Holdings Inc. Common</td><td class="l">Hotels/Resorts</td><td data-v="42.78">42.78</td><td class="neg" data-v="-1.79">-1.8</td><td class="neg" data-v="-59.28">-59.3</td><td data-v="24">24</td><td data-v="90">90</td><td data-v="95">95</td><td data-v="185">185</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="OSW"><a href="charts/OSW.png">OSW</a></td><td class="l">OneSpaWorld Holdings Limited Common </td><td class="l">Hotels/Resorts</td><td data-v="29.50">29.50</td><td class="neg" data-v="-1.67">-1.7</td><td class="neg" data-v="-24.05">-24.0</td><td data-v="17">17</td><td data-v="89">89</td><td data-v="90">90</td><td data-v="179">179</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="FTNT"><a href="charts/FTNT.png">FTNT</a></td><td class="l">Fortinet Inc. Common Stock</td><td class="l">Computer peripheral equipment</td><td data-v="213.67">213.67</td><td class="neg" data-v="-0.54">-0.5</td><td class="neg" data-v="-25.25">-25.3</td><td data-v="23">23</td><td data-v="98">98</td><td data-v="94">94</td><td data-v="192">192</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="NSIT"><a href="charts/NSIT.png">NSIT</a></td><td class="l">Insight Enterprises Inc. Common Stoc</td><td class="l">Catalog/Specialty Distribution</td><td data-v="172.43">172.43</td><td class="neg" data-v="-2.59">-2.6</td><td class="neg" data-v="-47.96">-48.0</td><td data-v="48">48</td><td data-v="97">97</td><td data-v="91">91</td><td data-v="188">188</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="CPAY"><a href="charts/CPAY.png">CPAY</a></td><td class="l">Corpay Inc. Common Stock</td><td class="l">Business Services</td><td data-v="461.87">461.87</td><td class="neg" data-v="-0.82">-0.8</td><td class="neg" data-v="-47.76">-47.8</td><td data-v="32">32</td><td data-v="93">93</td><td data-v="92">92</td><td data-v="185">185</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="EXLS"><a href="charts/EXLS.png">EXLS</a></td><td class="l">ExlService Holdings Inc. Common Stoc</td><td class="l">Business Services</td><td data-v="45.78">45.78</td><td class="neg" data-v="-0.63">-0.6</td><td class="neg" data-v="-33.75">-33.8</td><td data-v="29">29</td><td data-v="93">93</td><td data-v="91">91</td><td data-v="184">184</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="FLYW"><a href="charts/FLYW.png">FLYW</a></td><td class="l">Flywire Corporation Voting Common St</td><td class="l">Business Services</td><td data-v="21.79">21.79</td><td class="neg" data-v="-0.50">-0.5</td><td class="neg" data-v="-56.76">-56.8</td><td data-v="95">95</td><td data-v="94">94</td><td data-v="94">94</td><td data-v="188">188</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="MA"><a href="charts/MA.png">MA</a></td><td class="l">Mastercard Incorporated Common Stock</td><td class="l">Business Services</td><td data-v="663.60">663.60</td><td class="neg" data-v="-1.91">-1.9</td><td class="pos" data-v="25.66">+25.7</td><td data-v="21">21</td><td data-v="88">88</td><td data-v="90">90</td><td data-v="178">178</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="QNST"><a href="charts/QNST.png">QNST</a></td><td class="l">QuinStreet Inc. Common Stock</td><td class="l">Business Services</td><td data-v="19.91">19.91</td><td class="neg" data-v="-1.78">-1.8</td><td class="neg" data-v="-33.43">-33.4</td><td data-v="127">127</td><td data-v="94">94</td><td data-v="98">98</td><td data-v="192">192</td><td data-v="A">A</td></tr>
+<tr><td class="l" data-v="RELY"><a href="charts/RELY.png">RELY</a></td><td class="l">Remitly Global Inc. Common Stock</td><td class="l">Business Services</td><td data-v="26.98">26.98</td><td class="pos" data-v="1.31">+1.3</td><td class="neg" data-v="-33.65">-33.6</td><td data-v="178">178</td><td data-v="95">95</td><td data-v="99">99</td><td data-v="194">194</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="XMTR"><a href="charts/XMTR.png">XMTR</a></td><td class="l">Xometry Inc. Class A Common Stock</td><td class="l">Business Services</td><td data-v="114.67">114.67</td><td class="neg" data-v="-0.34">-0.3</td><td class="neg" data-v="-42.02">-42.0</td><td data-v="155">155</td><td data-v="96">96</td><td data-v="90">90</td><td data-v="186">186</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="APPN"><a href="charts/APPN.png">APPN</a></td><td class="l">Appian Corporation Class A Common St</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="58.13">58.13</td><td class="neg" data-v="-0.77">-0.8</td><td class="neg" data-v="-29.55">-29.5</td><td data-v="59">59</td><td data-v="98">98</td><td data-v="86">86</td><td data-v="184">184</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="BILL"><a href="charts/BILL.png">BILL</a></td><td class="l">BILL Holdings Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="61.70">61.70</td><td class="neg" data-v="-0.05">-0.0</td><td class="neg" data-v="-64.04">-64.0</td><td data-v="93">93</td><td data-v="94">94</td><td data-v="99">99</td><td data-v="193">193</td><td data-v="C+">C+</td></tr>
+<tr><td class="l" data-v="BOX"><a href="charts/BOX.png">BOX</a></td><td class="l">Box Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="46.59">46.59</td><td class="pos" data-v="0.11">+0.1</td><td class="neg" data-v="-49.74">-49.7</td><td data-v="42">42</td><td data-v="96">96</td><td data-v="85">85</td><td data-v="181">181</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="BRZE"><a href="charts/BRZE.png">BRZE</a></td><td class="l">Braze Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="46.74">46.74</td><td class="pos" data-v="0.09">+0.1</td><td class="neg" data-v="-77.59">-77.6</td><td data-v="183">183</td><td data-v="97">97</td><td data-v="85">85</td><td data-v="182">182</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="CAH"><a href="charts/CAH.png">CAH</a></td><td class="l">Cardinal Health Inc. Common Stock</td><td class="l">Other Pharmaceuticals</td><td data-v="280.96">280.96</td><td class="neg" data-v="-0.70">-0.7</td><td class="neg" data-v="-37.12">-37.1</td><td data-v="28">28</td><td data-v="89">89</td><td data-v="88">88</td><td data-v="177">177</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="CRWD"><a href="charts/CRWD.png">CRWD</a></td><td class="l">CrowdStrike Holdings Inc. Class A Co</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="269.57">269.57</td><td class="neg" data-v="-0.93">-0.9</td><td class="neg" data-v="-24.27">-24.3</td><td data-v="42">42</td><td data-v="97">97</td><td data-v="95">95</td><td data-v="192">192</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="CVLT"><a href="charts/CVLT.png">CVLT</a></td><td class="l">Commvault Systems Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="200.12">200.12</td><td class="pos" data-v="0.89">+0.9</td><td class="pos" data-v="45.27">+45.3</td><td data-v="52">52</td><td data-v="96">96</td><td data-v="95">95</td><td data-v="191">191</td><td data-v="A">A</td></tr>
+<tr><td class="l" data-v="DOCU"><a href="charts/DOCU.png">DOCU</a></td><td class="l">DocuSign Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="82.63">82.63</td><td class="pos" data-v="0.17">+0.2</td><td class="neg" data-v="-40.50">-40.5</td><td data-v="24">24</td><td data-v="94">94</td><td data-v="91">91</td><td data-v="185">185</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="FROG"><a href="charts/FROG.png">FROG</a></td><td class="l">JFrog Ltd. Ordinary Shares</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="124.71">124.71</td><td class="pos" data-v="0.06">+0.1</td><td class="neg" data-v="-57.43">-57.4</td><td data-v="45">45</td><td data-v="97">97</td><td data-v="97">97</td><td data-v="194">194</td><td data-v="D-">D-</td></tr>
+<tr><td class="l" data-v="INTA"><a href="charts/INTA.png">INTA</a></td><td class="l">Intapp Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="41.87">41.87</td><td class="neg" data-v="-2.51">-2.5</td><td class="neg" data-v="-49.22">-49.2</td><td data-v="83">83</td><td data-v="89">89</td><td data-v="99">99</td><td data-v="188">188</td><td data-v="D">D</td></tr>
+<tr><td class="l" data-v="NET"><a href="charts/NET.png">NET</a></td><td class="l">Cloudflare Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="410.41">410.41</td><td class="neg" data-v="-1.58">-1.6</td><td class="neg" data-v="-49.64">-49.6</td><td data-v="41">41</td><td data-v="96">96</td><td data-v="94">94</td><td data-v="190">190</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="OKTA"><a href="charts/OKTA.png">OKTA</a></td><td class="l">Okta Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="248.97">248.97</td><td class="neg" data-v="-2.00">-2.0</td><td class="neg" data-v="-25.02">-25.0</td><td data-v="27">27</td><td data-v="98">98</td><td data-v="96">96</td><td data-v="194">194</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="PAYC"><a href="charts/PAYC.png">PAYC</a></td><td class="l">Paycom Software Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="251.19">251.19</td><td class="neg" data-v="-1.06">-1.1</td><td class="neg" data-v="-45.27">-45.3</td><td data-v="74">74</td><td data-v="96">96</td><td data-v="91">91</td><td data-v="187">187</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="PCOR"><a href="charts/PCOR.png">PCOR</a></td><td class="l">Procore Technologies Inc. Common Sto</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="75.39">75.39</td><td class="pos" data-v="0.00">+0.0</td><td class="neg" data-v="-44.83">-44.8</td><td data-v="21">21</td><td data-v="94">94</td><td data-v="87">87</td><td data-v="181">181</td><td data-v="B">B</td></tr>
+<tr><td class="l" data-v="PD"><a href="charts/PD.png">PD</a></td><td class="l">PagerDuty Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="17.10">17.10</td><td class="neg" data-v="-2.17">-2.2</td><td class="neg" data-v="-3.89">-3.9</td><td data-v="32">32</td><td data-v="96">96</td><td data-v="91">91</td><td data-v="187">187</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="PLTR"><a href="charts/PLTR.png">PLTR</a></td><td class="l">Palantir Technologies Inc. Class A C</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="210.54">210.54</td><td class="neg" data-v="-1.12">-1.1</td><td class="neg" data-v="-29.98">-30.0</td><td data-v="110">110</td><td data-v="90">90</td><td data-v="99">99</td><td data-v="189">189</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="PRCH"><a href="charts/PRCH.png">PRCH</a></td><td class="l">Porch Group Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="23.71">23.71</td><td class="neg" data-v="-0.46">-0.5</td><td class="neg" data-v="-33.23">-33.2</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="98">98</td><td data-v="94">94</td><td data-v="192">192</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="QLYS"><a href="charts/QLYS.png">QLYS</a></td><td class="l">Qualys Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="250.96">250.96</td><td class="neg" data-v="-2.23">-2.2</td><td class="neg" data-v="-25.19">-25.2</td><td data-v="14">14</td><td data-v="98">98</td><td data-v="85">85</td><td data-v="183">183</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="RBRK"><a href="charts/RBRK.png">RBRK</a></td><td class="l">Rubrik Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="167.97">167.97</td><td class="pos" data-v="2.03">+2.0</td><td class="pos" data-v="95.89">+95.9</td><td data-v="170">170</td><td data-v="99">99</td><td data-v="94">94</td><td data-v="193">193</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="TENB"><a href="charts/TENB.png">TENB</a></td><td class="l">Tenable Holdings Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="61.83">61.83</td><td class="neg" data-v="-0.72">-0.7</td><td class="neg" data-v="-25.66">-25.7</td><td data-v="50">50</td><td data-v="99">99</td><td data-v="98">98</td><td data-v="197">197</td><td data-v="A">A</td></tr>
+<tr><td class="l" data-v="U"><a href="charts/U.png">U</a></td><td class="l">Unity Software Inc. Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="52.75">52.75</td><td class="neg" data-v="-0.85">-0.8</td><td class="neg" data-v="-51.13">-51.1</td><td data-v="120">120</td><td data-v="96">96</td><td data-v="98">98</td><td data-v="194">194</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="VEEV"><a href="charts/VEEV.png">VEEV</a> <span class="new">NEW</span></td><td class="l">Veeva Systems Inc. Class A Common St</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="277.59">277.59</td><td class="neg" data-v="-0.13">-0.1</td><td class="neg" data-v="-61.31">-61.3</td><td data-v="18">18</td><td data-v="88">88</td><td data-v="88">88</td><td data-v="176">176</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="VERX"><a href="charts/VERX.png">VERX</a></td><td class="l">Vertex Inc. Class A Common Stock</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="17.81">17.81</td><td class="neg" data-v="-1.38">-1.4</td><td class="neg" data-v="-43.21">-43.2</td><td data-v="53">53</td><td data-v="92">92</td><td data-v="92">92</td><td data-v="184">184</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="WKC"><a href="charts/WKC.png">WKC</a></td><td class="l">World Kinect Corporation Common Stoc</td><td class="l">Oil Refining/Marketing</td><td data-v="35.23">35.23</td><td class="neg" data-v="-0.93">-0.9</td><td class="neg" data-v="-46.38">-46.4</td><td data-v="83">83</td><td data-v="88">88</td><td data-v="94">94</td><td data-v="182">182</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="YOU"><a href="charts/YOU.png">YOU</a></td><td class="l">Clear Secure Inc. Class A Common Sto</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="55.13">55.13</td><td class="neg" data-v="-5.34">-5.3</td><td class="pos" data-v="83.24">+83.2</td><td data-v="70">70</td><td data-v="90">90</td><td data-v="97">97</td><td data-v="187">187</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="ZETA"><a href="charts/ZETA.png">ZETA</a></td><td class="l">Zeta Global Holdings Corp. Class A C</td><td class="l">Computer Software: Prepackaged Sof</td><td data-v="36.48">36.48</td><td class="pos" data-v="0.19">+0.2</td><td class="neg" data-v="-48.24">-48.2</td><td data-v="41">41</td><td data-v="96">96</td><td data-v="94">94</td><td data-v="190">190</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="BTSG"><a href="charts/BTSG.png">BTSG</a></td><td class="l">BrightSpring Health Services Inc. Co</td><td class="l">Medical/Nursing Services</td><td data-v="66.95">66.95</td><td class="neg" data-v="-2.69">-2.7</td><td class="neg" data-v="-40.71">-40.7</td><td data-v="80">80</td><td data-v="92">92</td><td data-v="99">99</td><td data-v="191">191</td><td data-v="C-">C-</td></tr>
+<tr><td class="l" data-v="SJM"><a href="charts/SJM.png">SJM</a></td><td class="l">The J.M. Smucker Company Common Stoc</td><td class="l">Packaged Foods</td><td data-v="128.47">128.47</td><td class="pos" data-v="0.22">+0.2</td><td class="neg" data-v="-35.66">-35.7</td><td data-v="52">52</td><td data-v="87">87</td><td data-v="88">88</td><td data-v="175">175</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="VLTO"><a href="charts/VLTO.png">VLTO</a></td><td class="l">Veralto Corp Common Stock</td><td class="l">Electrical Products</td><td data-v="115.96">115.96</td><td class="neg" data-v="-0.97">-1.0</td><td class="neg" data-v="-44.59">-44.6</td><td data-v="19">19</td><td data-v="88">88</td><td data-v="86">86</td><td data-v="174">174</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="SN"><a href="charts/SN.png">SN</a></td><td class="l">SharkNinja Inc. Ordinary Shares</td><td class="l">Consumer Electronics/Appliances</td><td data-v="239.71">239.71</td><td class="neg" data-v="-1.89">-1.9</td><td class="neg" data-v="-51.98">-52.0</td><td data-v="56">56</td><td data-v="97">97</td><td data-v="89">89</td><td data-v="186">186</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="FIGS"><a href="charts/FIGS.png">FIGS</a></td><td class="l">FIGS Inc. Class A Common Stock</td><td class="l">Apparel</td><td data-v="20.69">20.69</td><td class="neg" data-v="-0.48">-0.5</td><td class="neg" data-v="-30.41">-30.4</td><td data-v="100">100</td><td data-v="96">96</td><td data-v="89">89</td><td data-v="185">185</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="MEOH"><a href="charts/MEOH.png">MEOH</a> <span class="new">NEW</span></td><td class="l">Methanex Corporation Common Stock</td><td class="l">Major Chemicals</td><td data-v="61.27">61.27</td><td class="pos" data-v="0.28">+0.3</td><td class="neg" data-v="-65.43">-65.4</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="86">86</td><td data-v="92">92</td><td data-v="178">178</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="ATRC"><a href="charts/ATRC.png">ATRC</a></td><td class="l">AtriCure Inc. Common Stock</td><td class="l">Medical/Dental Instruments</td><td data-v="59.03">59.03</td><td class="neg" data-v="-2.35">-2.3</td><td class="neg" data-v="-49.68">-49.7</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="95">95</td><td data-v="96">96</td><td data-v="191">191</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="CBOE"><a href="charts/CBOE.png">CBOE</a></td><td class="l">Cboe Global Markets Inc. Common Stoc</td><td class="l">Investment Bankers/Brokers/Service</td><td data-v="384.87">384.87</td><td class="pos" data-v="0.66">+0.7</td><td class="neg" data-v="-39.35">-39.4</td><td data-v="36">36</td><td data-v="95">95</td><td data-v="95">95</td><td data-v="190">190</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="DIS"><a href="charts/DIS.png">DIS</a></td><td class="l">Walt Disney Company (The) Common Sto</td><td class="l">Services-Misc. Amusement &amp; Recreat</td><td data-v="133.12">133.12</td><td class="neg" data-v="-1.29">-1.3</td><td class="neg" data-v="-41.60">-41.6</td><td data-v="59">59</td><td data-v="91">91</td><td data-v="91">91</td><td data-v="182">182</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="NDAQ"><a href="charts/NDAQ.png">NDAQ</a></td><td class="l">Nasdaq Inc. Common Stock</td><td class="l">Investment Bankers/Brokers/Service</td><td data-v="114.59">114.59</td><td class="neg" data-v="-0.89">-0.9</td><td class="neg" data-v="-52.12">-52.1</td><td data-v="18">18</td><td data-v="90">90</td><td data-v="91">91</td><td data-v="181">181</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="BEKE"><a href="charts/BEKE.png">BEKE</a></td><td class="l">KE Holdings Inc American Depositary </td><td class="l">Real Estate</td><td data-v="18.52">18.52</td><td class="pos" data-v="0.27">+0.3</td><td class="neg" data-v="-66.21">-66.2</td><td data-v="110">110</td><td data-v="85">85</td><td data-v="88">88</td><td data-v="173">173</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="ANF"><a href="charts/ANF.png">ANF</a></td><td class="l">Abercrombie &amp; Fitch Company Common S</td><td class="l">Clothing/Shoe/Accessory Stores</td><td data-v="185.14">185.14</td><td class="pos" data-v="0.42">+0.4</td><td class="neg" data-v="-51.28">-51.3</td><td data-v="62">62</td><td data-v="96">96</td><td data-v="92">92</td><td data-v="188">188</td><td data-v="A">A</td></tr>
+<tr><td class="l" data-v="MGNI"><a href="charts/MGNI.png">MGNI</a></td><td class="l">Magnite Inc. Common Stock</td><td class="l">Computer Software: Programming Dat</td><td data-v="32.31">32.31</td><td class="neg" data-v="-0.74">-0.7</td><td class="neg" data-v="-34.66">-34.7</td><td data-v="65">65</td><td data-v="97">97</td><td data-v="86">86</td><td data-v="183">183</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="GRDN"><a href="charts/GRDN.png">GRDN</a></td><td class="l">Guardian Pharmacy Services Inc. Clas</td><td class="l">Retail-Drug Stores and Proprietary</td><td data-v="50.26">50.26</td><td class="neg" data-v="-1.33">-1.3</td><td class="neg" data-v="-71.28">-71.3</td><td data-v="32">32</td><td data-v="92">92</td><td data-v="90">90</td><td data-v="182">182</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="LSCC"><a href="charts/LSCC.png">LSCC</a></td><td class="l">Lattice Semiconductor Corporation Co</td><td class="l">Semiconductors</td><td data-v="175.84">175.84</td><td class="neg" data-v="-2.22">-2.2</td><td class="neg" data-v="-1.94">-1.9</td><td data-v="157">157</td><td data-v="96">96</td><td data-v="92">92</td><td data-v="188">188</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="WWW"><a href="charts/WWW.png">WWW</a></td><td class="l">Wolverine World Wide Inc. Common Sto</td><td class="l">Shoe Manufacturing</td><td data-v="22.47">22.47</td><td class="neg" data-v="-1.49">-1.5</td><td class="neg" data-v="-25.03">-25.0</td><td data-v="119">119</td><td data-v="90">90</td><td data-v="86">86</td><td data-v="176">176</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="IOT"><a href="charts/IOT.png">IOT</a></td><td class="l">Samsara Inc. Class A Common Stock</td><td class="l">EDP Services</td><td data-v="44.67">44.67</td><td class="pos" data-v="0.27">+0.3</td><td class="neg" data-v="-7.04">-7.0</td><td data-v="60">60</td><td data-v="87">87</td><td data-v="97">97</td><td data-v="184">184</td><td data-v="B+">B+</td></tr>
+<tr><td class="l" data-v="ZS"><a href="charts/ZS.png">ZS</a></td><td class="l">Zscaler Inc. Common Stock</td><td class="l">EDP Services</td><td data-v="301.12">301.12</td><td class="neg" data-v="-1.07">-1.1</td><td class="neg" data-v="-42.77">-42.8</td><td data-v="28">28</td><td data-v="97">97</td><td data-v="92">92</td><td data-v="189">189</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="ETON"><a href="charts/ETON.png">ETON</a></td><td class="l">Eton Pharmaceuticals Inc. Common Sto</td><td class="l">Biotechnology: Pharmaceutical Prep</td><td data-v="63.58">63.58</td><td class="pos" data-v="1.84">+1.8</td><td class="neg" data-v="-35.35">-35.4</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="98">98</td><td data-v="98">98</td><td data-v="196">196</td><td data-v="C">C</td></tr>
+<tr><td class="l" data-v="KNSA"><a href="charts/KNSA.png">KNSA</a></td><td class="l">Kiniksa Pharmaceuticals Internationa</td><td class="l">Biotechnology: Pharmaceutical Prep</td><td data-v="99.65">99.65</td><td class="neg" data-v="-3.92">-3.9</td><td class="pos" data-v="83.32">+83.3</td><td data-v="143">143</td><td data-v="97">97</td><td data-v="86">86</td><td data-v="183">183</td><td data-v="C+">C+</td></tr>
+<tr><td class="l" data-v="PTGX"><a href="charts/PTGX.png">PTGX</a></td><td class="l">Protagonist Therapeutics Inc. Common</td><td class="l">Biotechnology: Pharmaceutical Prep</td><td data-v="144.79">144.79</td><td class="neg" data-v="-2.22">-2.2</td><td class="neg" data-v="-30.92">-30.9</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="88">88</td><td data-v="96">96</td><td data-v="184">184</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="SUPN"><a href="charts/SUPN.png">SUPN</a></td><td class="l">Supernus Inc. Common Stock</td><td class="l">Biotechnology: Pharmaceutical Prep</td><td data-v="32.63">32.63</td><td class="neg" data-v="-1.95">-2.0</td><td class="neg" data-v="-54.65">-54.7</td><td data-v="83">83</td><td data-v="85">85</td><td data-v="98">98</td><td data-v="183">183</td><td data-v="A-">A-</td></tr>
+<tr><td class="l" data-v="XERS"><a href="charts/XERS.png">XERS</a></td><td class="l">Xeris Biopharma Holdings Inc. Common</td><td class="l">Biotechnology: Pharmaceutical Prep</td><td data-v="20.95">20.95</td><td class="pos" data-v="0.67">+0.7</td><td class="neg" data-v="-35.52">-35.5</td><td class="t999" data-v="999" title="Turned profitable (growth off a non-positive base is not a meaningful %), or real growth beyond 999% — the classic 999 convention">999</td><td data-v="99">99</td><td data-v="96">96</td><td data-v="195">195</td><td data-v="A+">A+</td></tr>
+<tr><td class="l" data-v="VCEL"><a href="charts/VCEL.png">VCEL</a></td><td class="l">Vericel Corporation Common Stock</td><td class="l">Biotechnology: Biological Products</td><td data-v="62.05">62.05</td><td class="neg" data-v="-0.74">-0.7</td><td class="neg" data-v="-56.51">-56.5</td><td data-v="170">170</td><td data-v="96">96</td><td data-v="94">94</td><td data-v="190">190</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="EXPD"><a href="charts/EXPD.png">EXPD</a></td><td class="l">Expeditors International of Washingt</td><td class="l">Integrated Freight &amp; Logistics</td><td data-v="203.53">203.53</td><td class="neg" data-v="-0.16">-0.2</td><td class="neg" data-v="-69.76">-69.8</td><td data-v="62">62</td><td data-v="88">88</td><td data-v="86">86</td><td data-v="174">174</td><td data-v="B-">B-</td></tr>
+<tr><td class="l" data-v="TPC"><a href="charts/TPC.png">TPC</a></td><td class="l">Tutor Perini Corporation Common Stoc</td><td class="l">General Bldg Contractors - Nonresi</td><td data-v="99.72">99.72</td><td class="neg" data-v="-2.49">-2.5</td><td class="pos" data-v="2.85">+2.8</td><td data-v="59">59</td><td data-v="90">90</td><td data-v="90">90</td><td data-v="180">180</td><td data-v="B+">B+</td></tr>
+</tbody></table></div><div class="foot-actions"><button class="dlcsv" data-filename="open8585_2026-12-31.csv">download CSV (current view)</button> &middot; <a href="data/screen_2026-12-31.csv">raw CSV</a></div><p class="disclaimer">Educational reconstruction of a proprietary methodology from public data; ratings are approximations. Not investment advice. Not affiliated with Investor's Business Daily or William O'Neil + Co.</p><div id="lightbox" hidden><div class="lb-inner"><img alt="weekly chart"><div class="lb-cap"><span class="lb-sym"></span><span>&larr; &rarr; navigate &middot; esc closes &middot; <a class="lb-link" href="#">open PNG</a></span></div></div></div>
+<script>
+const SCALE = ["A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","E"];
+const gradeRank = g => { const i = SCALE.indexOf(g); return i < 0 ? 99 : i; };
+
+function headers(table) {
+  return [...table.tHead.rows[0].cells].map(th => ({
+    key: th.dataset.key, type: th.dataset.type || "text", el: th }));
+}
+
+// --- sorting ---
+document.querySelectorAll("table").forEach(table => {
+  const hs = headers(table);
+  hs.forEach((h, i) => h.el.addEventListener("click", () => {
+    const dir = h.el.classList.contains("asc") ? "desc" : "asc";
+    hs.forEach(x => x.el.classList.remove("asc", "desc"));
+    h.el.classList.add(dir);
+    const rows = [...table.tBodies[0].rows].sort((a, b) => {
+      let x = a.cells[i].dataset.v ?? a.cells[i].textContent;
+      let y = b.cells[i].dataset.v ?? b.cells[i].textContent;
+      let cmp;
+      if (h.type === "grade") cmp = gradeRank(y) - gradeRank(x);
+      else if (h.type === "num") cmp = (parseFloat(x) || -1e12) - (parseFloat(y) || -1e12);
+      else cmp = String(x).localeCompare(String(y));
+      return dir === "asc" ? cmp : -cmp;
+    });
+    rows.forEach(r => table.tBodies[0].appendChild(r));
+  }));
+});
+
+// --- stackable filters: bare words AND col-op-value expressions,
+//     `-term` negates, quotes group phrases: -"real estate" excludes REITs ---
+const OPS = [">=", "<=", ">", "<", "="];
+function parseQuery(q) {
+  const tokens = q.toLowerCase().match(/-?"[^"]*"|\S+/g) || [];
+  return tokens.map(tok => {
+    const neg = tok.startsWith("-") && tok.length > 1;
+    let t = neg ? tok.slice(1) : tok;
+    t = t.replace(/^"|"$/g, "");
+    if (!t) return null;
+    for (const op of OPS) {
+      const i = t.indexOf(op);
+      if (i > 0) return { neg, key: t.slice(0, i), op, val: t.slice(i + op.length) };
+    }
+    return { neg, text: t };
+  }).filter(Boolean);
+}
+function termMatches(row, hs, t) {
+  if (t.text !== undefined) return row.textContent.toLowerCase().includes(t.text);
+  const hi = hs.findIndex(h => h.key === t.key);
+  if (hi < 0) return false;
+  const cell = row.cells[hi];
+  const raw = cell.dataset.v ?? cell.textContent;
+  let a, b;
+  if (hs[hi].type === "grade") { a = -gradeRank(raw.toUpperCase()); b = -gradeRank(t.val.toUpperCase()); }
+  else { a = parseFloat(raw); b = parseFloat(t.val); }
+  if (isNaN(a) || isNaN(b)) return false;
+  return { ">=": a >= b, "<=": a <= b, ">": a > b, "<": a < b, "=": a === b }[t.op];
+}
+function rowPasses(row, hs, terms) {
+  return terms.every(t => t.neg ? !termMatches(row, hs, t) : termMatches(row, hs, t));
+}
+const box = document.querySelector("input.filter");
+if (box) {
+  const table = document.querySelector("table");
+  const hs = headers(table);
+  const count = document.querySelector(".count");
+  const apply = () => {
+    const terms = parseQuery(box.value);
+    let shown = 0;
+    for (const row of table.tBodies[0].rows) {
+      const ok = rowPasses(row, hs, terms);
+      row.style.display = ok ? "" : "none";
+      if (ok) shown++;
+    }
+    if (count) count.textContent = shown + " shown";
+    // keep the query in the URL so filters are bookmarkable
+    const url = box.value.trim()
+      ? "#q=" + encodeURIComponent(box.value.trim())
+      : location.pathname + location.search;
+    history.replaceState(null, "", url);
+  };
+  const fromUrl = () => {
+    const m = location.hash.match(/^#q=(.*)$/);
+    box.value = m ? decodeURIComponent(m[1]) : "";
+    apply();
+  };
+  box.addEventListener("input", apply);
+  window.addEventListener("hashchange", fromUrl);
+  fromUrl();
+}
+
+// --- chart lightbox: click a symbol -> floating popup; arrow keys walk
+//     the visible (filtered/sorted) listing; plain links are the no-JS fallback ---
+const lb = document.getElementById("lightbox");
+if (lb) {
+  const img = lb.querySelector("img");
+  const capSym = lb.querySelector(".lb-sym");
+  const capLink = lb.querySelector(".lb-link");
+  let current = null;
+
+  const chartLinks = () =>
+    [...document.querySelectorAll("tbody tr")]
+      .filter(r => r.style.display !== "none")
+      .map(r => r.querySelector('a[href^="charts/"]'))
+      .filter(Boolean);
+
+  function show(link) {
+    current = link;
+    img.src = link.getAttribute("href");
+    const sym = link.textContent.trim();
+    capSym.textContent = sym;
+    capLink.href = link.getAttribute("href");
+    lb.hidden = false;
+    const links = chartLinks();
+    const i = links.indexOf(link);
+    for (const n of [links[i - 1], links[i + 1]])
+      if (n) new Image().src = n.getAttribute("href"); // preload neighbors
+  }
+  function step(delta) {
+    const links = chartLinks();
+    const i = links.indexOf(current);
+    if (i < 0) return;
+    const next = links[i + delta];
+    if (next) show(next);
+  }
+  document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="charts/"]');
+    if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); show(a); }
+    else if (!lb.hidden && !e.target.closest(".lb-inner")) lb.hidden = true;
+  });
+  document.addEventListener("keydown", e => {
+    if (lb.hidden) return;
+    if (e.key === "Escape") lb.hidden = true;
+    else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+  });
+}
+
+// --- download the current (filtered, sorted) view as CSV ---
+const dl = document.querySelector("button.dlcsv");
+if (dl) {
+  dl.addEventListener("click", () => {
+    const table = document.querySelector("table");
+    const esc = s => '"' + String(s).replaceAll('"', '""') + '"';
+    const head = [...table.tHead.rows[0].cells].map(c => esc(c.textContent.trim()));
+    const lines = [head.join(",")];
+    for (const row of table.tBodies[0].rows) {
+      if (row.style.display === "none") continue;
+      lines.push([...row.cells].map(c =>
+        esc((c.dataset.v ?? c.textContent).replace(/\s*NEW$/, "").trim())).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = dl.dataset.filename || "table.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+</script>
+</body>
+</html>
